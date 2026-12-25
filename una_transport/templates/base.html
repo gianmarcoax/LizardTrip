@@ -29,6 +29,8 @@
         <nav>
             <ul>
                 <li><a href="{% url 'home' %}">Inicio</a></li>
+                <li><a href="{% url 'distribucion_panel' %}">Distribución (Conductores)</a></li>
+                <li><a href="{% url 'analisis_dashboard' %}">Análisis de Tiempos</a></li>
                 {% if user.is_authenticated %}
                     <li><a href="{% url 'staff_dashboard' %}">Panel de Personal</a></li>
                     <li><a href="{% url 'logout' %}">Cerrar Sesión</a></li>
@@ -66,7 +68,7 @@
         </div>
         <div class="legend-item">
             <div class="legend-color-box ruta-t1"></div>
-            <span>Ruta [R2]: Parque Dante Nava a Universdad</span>
+            <span>Ruta [R2]: Parque Dante Nava a Universidad</span>
         </div>
     </div>
 

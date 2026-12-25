@@ -1,3 +1,4 @@
+import secrets
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
@@ -47,6 +48,30 @@ class Bus(models.Model):
     ruta_actual = models.ForeignKey(Ruta, on_delete=models.SET_NULL, null=True, blank=True)
     activo = models.BooleanField(default=True)
     ultima_actualizacion = models.DateTimeField(null=True, blank=True)
+    # Campos para rastreador físico ESP32 + GPS
+    device_id = models.CharField(
+        max_length=64,
+        unique=True,
+        null=True,
+        blank=True,
+        help_text="Identificador único del dispositivo físico (ej. esp32-bus-01)."
+    )
+    api_token = models.CharField(
+        max_length=64,
+        unique=True,
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="Token secreto usado por el ESP32 en el header X-Device-Token."
+    )
+    ultimo_satelites = models.PositiveSmallIntegerField(null=True, blank=True)
+
+    def generar_api_token(self, save=True):
+        """Genera un token hexadecimal seguro de 64 caracteres para este bus."""
+        self.api_token = secrets.token_hex(32)
+        if save:
+            self.save(update_fields=['api_token'])
+        return self.api_token
     
     def __str__(self):
         # Actualizado para usar 'nombre' en lugar de 'placa'
@@ -64,6 +89,16 @@ class Bus(models.Model):
         Retorna velocidad en metros por segundo.
         """
         from datetime import timedelta
+
+        # Si la última ubicación GPS ya incluye velocidad medida/simulada, usarla directamente
+        ultima_con_velocidad = UbicacionBus.objects.filter(
+            bus=self,
+            activo=True,
+            velocidad_kmh__isnull=False,
+            timestamp__gte=timezone.now() - timedelta(minutes=minutos_atras),
+        ).order_by('-timestamp').first()
+        if ultima_con_velocidad and ultima_con_velocidad.velocidad_kmh > 0:
+            return min(ultima_con_velocidad.velocidad_kmh / 3.6, 15.0)
         
         # Obtener ubicaciones de los últimos X minutos
         tiempo_limite = timezone.now() - timedelta(minutes=minutos_atras)
@@ -294,9 +329,18 @@ class Bus(models.Model):
         return calculator.obtener_paraderos_siguientes(cantidad)
 
 class UbicacionBus(models.Model):
+    ORIGEN_CHOICES = [
+        ('app', 'App Conductor'),
+        ('gps', 'ESP32 / GPS'),
+    ]
+
     bus = models.ForeignKey(Bus, on_delete=models.CASCADE)
     latitud = models.DecimalField(max_digits=10, decimal_places=8)
     longitud = models.DecimalField(max_digits=11, decimal_places=8)
+    velocidad_kmh = models.FloatField(null=True, blank=True)
+    rumbo = models.FloatField(null=True, blank=True, help_text="Dirección en grados (0-360).")
+    satelites = models.PositiveSmallIntegerField(null=True, blank=True)
+    origen = models.CharField(max_length=10, choices=ORIGEN_CHOICES, default='app')
     timestamp = models.DateTimeField(auto_now_add=True)
     activo = models.BooleanField(default=True)
     
@@ -311,6 +355,79 @@ class UbicacionBus(models.Model):
             timestamp__lt=tiempo_limite,
             activo=True
         ).update(activo=False)
+
+
+class FranjaHorariaObjetivo(models.Model):
+    """
+    Define los parámetros objetivo de operación (buses e intervalo entre buses)
+    por franja horaria para detectar horarios con déficit o exceso (Objetivo O3).
+    """
+    TIPO_CHOICES = [
+        ('punta', 'Hora Punta'),
+        ('regular', 'Hora Regular'),
+        ('valle', 'Hora Valle'),
+    ]
+
+    ruta = models.ForeignKey(Ruta, on_delete=models.CASCADE)
+    nombre = models.CharField(max_length=80)
+    hora_inicio = models.TimeField()
+    hora_fin = models.TimeField()
+    tipo = models.CharField(max_length=20, choices=TIPO_CHOICES, default='regular')
+    buses_objetivo = models.PositiveSmallIntegerField(
+        default=2,
+        help_text="Cantidad recomendada de buses operando en esta franja."
+    )
+    headway_max_min = models.FloatField(
+        default=12.0,
+        help_text="Intervalo máximo aceptable entre buses (min). Superarlo indica DÉFICIT."
+    )
+    headway_min_min = models.FloatField(
+        default=4.0,
+        help_text="Intervalo mínimo aceptable entre buses (min). Estar debajo indica EXCESO."
+    )
+    activa = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['ruta', 'hora_inicio']
+
+    def __str__(self):
+        return f"{self.ruta.nombre} | {self.nombre} ({self.hora_inicio.strftime('%H:%M')}-{self.hora_fin.strftime('%H:%M')})"
+
+
+class PasoParadero(models.Model):
+    """
+    Registra el paso de un bus por un paradero (detectado por geofence o simulación)
+    para el análisis histórico de intervalos (headway) y tiempos de recorrido (Objetivo O3).
+    """
+    ORIGEN_CHOICES = [
+        ('gps', 'ESP32 / GPS'),
+        ('app', 'App Conductor'),
+        ('sim', 'Histórico Simulado'),
+    ]
+
+    bus = models.ForeignKey(Bus, on_delete=models.CASCADE)
+    paradero = models.ForeignKey(Paradero, on_delete=models.CASCADE)
+    ruta = models.ForeignKey(Ruta, on_delete=models.CASCADE)
+    orientacion = models.CharField(max_length=10, choices=Paradero.ORIENTACION_CHOICES)
+    timestamp = models.DateTimeField(default=timezone.now, db_index=True)
+    intervalo_bus_anterior_s = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Segundos transcurridos desde el bus anterior en este mismo paradero (headway)."
+    )
+    tiempo_desde_paradero_anterior_s = models.FloatField(
+        null=True,
+        blank=True,
+        help_text="Segundos de viaje de este bus desde su paradero anterior."
+    )
+    velocidad_kmh = models.FloatField(null=True, blank=True)
+    origen = models.CharField(max_length=10, choices=ORIGEN_CHOICES, default='gps', db_index=True)
+
+    class Meta:
+        ordering = ['-timestamp']
+
+    def __str__(self):
+        return f"{self.bus.nombre} @ {self.paradero.nombre} ({self.timestamp.strftime('%Y-%m-%d %H:%M')})"
 
 class Horario(models.Model):
     ruta = models.ForeignKey(Ruta, on_delete=models.CASCADE)

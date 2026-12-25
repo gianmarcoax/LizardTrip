@@ -10,20 +10,35 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import importlib.util
 import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'tu-clave-secreta-aqui'
-DEBUG = True
-# Claves de API externas
-Maps_API_KEY = 'AIzaSyC_hXac88ZpMuvgbwsKF6_Eka5_2gNdItc'
-# En tu settings.py
-VALHALLA_API_URL = 'https://valhalla1.openstreetmap.de/route'
-VALHALLA_API_KEY = None  # Si usas Stadia Maps u otro servicio con API key
 
-ALLOWED_HOSTS = ['tu-usuario.pythonanywhere.com', 'localhost', '127.0.0.1']
+def _env_bool(name: str, default: bool = False) -> bool:
+    return os.environ.get(name, str(default)).strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def _env_list(name: str, default: str = '') -> list[str]:
+    raw = os.environ.get(name, default)
+    return [item.strip() for item in raw.split(',') if item.strip()]
+
+
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'dev-solo-local-cambiar-en-produccion')
+DEBUG = _env_bool('DJANGO_DEBUG', default=True)
+
+# Claves de API externas (en producción configurar MAPS_API_KEY en .env)
+MAPS_API_KEY = os.environ.get('MAPS_API_KEY', 'AIzaSyC_hXac88ZpMuvgbwsKF6_Eka5_2gNdItc')
+Maps_API_KEY = MAPS_API_KEY  # Alias retrocompatible
+
+VALHALLA_API_URL = os.environ.get('VALHALLA_API_URL', 'https://valhalla1.openstreetmap.de/route')
+VALHALLA_API_KEY = os.environ.get('VALHALLA_API_KEY') or None
+
+# En desarrollo (DEBUG=True) permite acceso desde la IP LAN para probar con el ESP32
+_default_hosts = '*' if DEBUG else 'localhost,127.0.0.1'
+ALLOWED_HOSTS = _env_list('DJANGO_ALLOWED_HOSTS', _default_hosts)
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -36,15 +51,12 @@ INSTALLED_APPS = [
     'tracker',
 ]
 
-# Google OAuth2 credentials
-# GOOGLE_SSO_CLIENT_ID = "your client id here"
-# GOOGLE_SSO_PROJECT_ID = "your project id here"
-# GOOGLE_SSO_CLIENT_SECRET = "your client secret here"
-# GOOGLE_SSO_ALLOWABLE_DOMAINS = ["https://lizardtrip.pythonanywhere.com/"]
+HAS_WHITENOISE = importlib.util.find_spec('whitenoise') is not None
 
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    *(['whitenoise.middleware.WhiteNoiseMiddleware'] if HAS_WHITENOISE else []),
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -73,12 +85,27 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'una_transport.wsgi.application'
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+# Base de datos: PostgreSQL en Docker/producción, SQLite como respaldo en desarrollo local
+POSTGRES_DB = os.environ.get('POSTGRES_DB')
+if POSTGRES_DB:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': POSTGRES_DB,
+            'USER': os.environ.get('POSTGRES_USER', 'lizardtrip'),
+            'PASSWORD': os.environ.get('POSTGRES_PASSWORD', ''),
+            'HOST': os.environ.get('POSTGRES_HOST', 'db'),
+            'PORT': os.environ.get('POSTGRES_PORT', '5432'),
+            'CONN_MAX_AGE': int(os.environ.get('POSTGRES_CONN_MAX_AGE', '60')),
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 LANGUAGE_CODE = 'es-pe'
 TIME_ZONE = 'America/Lima'
@@ -88,11 +115,33 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+if HAS_WHITENOISE and not DEBUG:
+    STORAGES = {
+        'default': {
+            'BACKEND': 'django.core.files.storage.FileSystemStorage',
+        },
+        'staticfiles': {
+            'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+        },
+    }
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# CORS settings
-CORS_ALLOWED_ORIGINS = [
-    "https://tu-usuario.pythonanywhere.com",
-    "http://localhost:8000",
-]
+# Proxy inverso (Nginx / Caddy / Traefik en VPS Elastika)
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+USE_X_FORWARDED_HOST = True
+
+# Seguridad extra cuando DEBUG=False
+if not DEBUG:
+    SESSION_COOKIE_SECURE = _env_bool('DJANGO_SESSION_COOKIE_SECURE', True)
+    CSRF_COOKIE_SECURE = _env_bool('DJANGO_CSRF_COOKIE_SECURE', True)
+
+# CORS y CSRF (configurar dominios reales en .env separados por coma)
+CORS_ALLOWED_ORIGINS = _env_list(
+    'DJANGO_CORS_ALLOWED_ORIGINS',
+    'http://localhost:8000,http://127.0.0.1:8000',
+)
+CSRF_TRUSTED_ORIGINS = _env_list(
+    'DJANGO_CSRF_TRUSTED_ORIGINS',
+    'http://localhost:8000,http://127.0.0.1:8000',
+)

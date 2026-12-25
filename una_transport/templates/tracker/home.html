@@ -53,6 +53,141 @@
         .gm-style-moc button:hover {
             background-color: rgba(255, 255, 255, 1) !important;
         }
+
+        /* Panel de disponibilidad del servicio (Objetivo O2) */
+        .availability-panel {
+            position: fixed;
+            top: 82px;
+            right: 16px;
+            width: 300px;
+            max-width: calc(100vw - 32px);
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(6px);
+            border-radius: 12px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+            z-index: 600;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            border: 1px solid #e2e8f0;
+            overflow: hidden;
+        }
+        .availability-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            background: linear-gradient(90deg, #0f172a 0%, #1e293b 100%);
+            color: #fff;
+            font-size: 13.5px;
+            font-weight: 600;
+        }
+        .availability-header button {
+            background: rgba(255,255,255,0.16);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            padding: 2px 8px;
+            font-size: 14px;
+        }
+        .availability-body {
+            padding: 10px 12px;
+            font-size: 12.5px;
+            color: #1e293b;
+        }
+        .avail-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 9px;
+            border-radius: 8px;
+            font-weight: 600;
+            margin-bottom: 9px;
+            background: #f1f5f9;
+        }
+        .avail-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .avail-status.activo { background: #dcfce7; color: #166534; }
+        .avail-status.activo .avail-dot { background: #16a34a; }
+        .avail-status.espera { background: #fef3c7; color: #92400e; }
+        .avail-status.espera .avail-dot { background: #d97706; }
+        .avail-status.fuera_horario { background: #fee2e2; color: #991b1b; }
+        .avail-status.fuera_horario .avail-dot { background: #dc2626; }
+        .avail-metrics {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-bottom: 9px;
+        }
+        .avail-metric {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 6px 8px;
+        }
+        .avail-metric span { display: block; font-size: 10.5px; color: #64748b; }
+        .avail-metric strong { font-size: 14px; color: #0f172a; }
+        .avail-schedules {
+            max-height: 120px;
+            overflow-y: auto;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 7px;
+            margin-top: 4px;
+        }
+        .avail-sched-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 3px 0;
+            font-size: 11.5px;
+            color: #334155;
+            border-bottom: 1px dashed #e2e8f0;
+        }
+        .avail-sched-row:last-child { border-bottom: none; }
+        .avail-link {
+            display: block;
+            text-align: center;
+            margin-top: 8px;
+            padding: 6px 10px;
+            background: #1d4ed8;
+            color: #fff !important;
+            text-decoration: none;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .avail-link:hover { background: #1e40af; }
+        .avail-toggle-fab {
+            position: fixed;
+            top: 82px;
+            right: 16px;
+            z-index: 600;
+            background: #0f172a;
+            color: #fff;
+            border: none;
+            border-radius: 999px;
+            padding: 8px 13px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+            display: none;
+        }
+        @media (max-width: 768px) {
+            .availability-panel {
+                top: auto;
+                bottom: 14px;
+                right: 10px;
+                width: calc(100vw - 20px);
+            }
+            .avail-toggle-fab {
+                top: auto;
+                bottom: 14px;
+                right: 10px;
+            }
+        }
         
 
     </style>
@@ -76,6 +211,8 @@
         <nav>
             <ul>
                 <li><a href="{% url 'home' %}">Inicio</a></li>
+                <li><a href="{% url 'distribucion_panel' %}">Distribución (Conductores)</a></li>
+                <li><a href="{% url 'analisis_dashboard' %}">Análisis de Tiempos</a></li>
                 {% if user.is_authenticated %}
                     <li><a href="{% url 'staff_dashboard' %}">Panel de Personal</a></li>
                     <li><a href="{% url 'logout' %}">Cerrar Sesión</a></li>
@@ -98,6 +235,45 @@
 
 
 
+    {# --- Panel de Disponibilidad del Servicio y Horarios (O2) --- #}
+    <button type="button" class="avail-toggle-fab" id="availShowBtn">🕒 Servicio</button>
+    <div class="availability-panel" id="availPanel">
+        <div class="availability-header">
+            <span>🕒 Disponibilidad del Servicio</span>
+            <button type="button" id="availHideBtn" title="Ocultar">−</button>
+        </div>
+        <div class="availability-body">
+            <div class="avail-status espera" id="availStatusBox">
+                <span class="avail-dot"></span>
+                <span id="availStatusText">Consultando estado...</span>
+            </div>
+            <div class="avail-metrics">
+                <div class="avail-metric">
+                    <span>Buses activos</span>
+                    <strong id="availBusesCount">0 / 0</strong>
+                </div>
+                <div class="avail-metric">
+                    <span>Vel. promedio</span>
+                    <strong id="availSpeed">—</strong>
+                </div>
+                <div class="avail-metric">
+                    <span>Próxima salida</span>
+                    <strong id="availNextDep">—</strong>
+                </div>
+                <div class="avail-metric">
+                    <span>Última señal</span>
+                    <strong id="availLastAgo">—</strong>
+                </div>
+            </div>
+            <div style="font-size:11.5px;font-weight:600;color:#475569;margin-bottom:2px;">Horarios programados</div>
+            <div class="avail-schedules" id="availSchedules">
+                <div style="color:#64748b;font-size:11.5px;">Cargando horarios...</div>
+            </div>
+            <a href="{% url 'analisis_dashboard' %}" class="avail-link">📊 Ver Análisis de Tiempos</a>
+            <a href="{% url 'distribucion_panel' %}" class="avail-link" style="background:#334155;margin-top:6px;">🧭 Panel Conductores</a>
+        </div>
+    </div>
+
     {# --- Contenedor de la Leyenda (flotante sobre el mapa) --- #}
     <div class="legend-container" id="mapLegend">
         <h4>Leyenda</h4>
@@ -115,7 +291,7 @@
         </div>
         <div class="legend-item">
             <div class="legend-color-box ruta-t1"></div> 
-            <span>Ruta [R2]: Parque Dante Nava a Universdad</span>
+            <span>Ruta [R2]: Parque Dante Nava a Universidad</span>
         </div>
     </div>
 
@@ -386,14 +562,17 @@
                             marker.addListener('click', () => {
                                 infoWindow.setContent(`<b>${paradero.nombre}</b><br>Cargando ETA...`);
                                 infoWindow.open(map, marker); // Abrir el popup inmediatamente
-                                fetch(`/api/paradero/${paradero.id}/eta/`)
+                                fetch(`/api/paradero-eta/${paradero.id}/`)
                                     .then(response => response.json())
                                     .then(etaData => {
                                         let popupContent = `<b>${paradero.nombre}</b><br>Ruta: ${ruta.nombre}<br>Orientación: ${paradero.orientacion === 'ida' ? 'Ida' : 'Vuelta'}`;
-                                        if (etaData.success) {
-                                            popupContent += `<br><br>Próximo bus: <b>${etaData.bus_nombre}</b><br>ETA: ~<b>${etaData.eta_minutes}</b> minutos.<br>(Distancia: ${etaData.distance_km} km)`;
+                                        if (etaData.buses_proximos && etaData.buses_proximos.length > 0) {
+                                            const b = etaData.buses_proximos[0];
+                                            popupContent += `<br><br>Próximo bus: <b>${b.nombre}</b><br>ETA: ~<b>${b.tiempo_llegada_minutos}</b> min`;
+                                        } else if (etaData.error) {
+                                            popupContent += `<br><br>${etaData.error}`;
                                         } else {
-                                            popupContent += `<br><br>${etaData.message}`;
+                                            popupContent += `<br><br>Sin buses activos en esta ruta.`;
                                         }
                                         infoWindow.setContent(popupContent); // Actualizar contenido del popup
                                     })
@@ -414,7 +593,7 @@
     </script>
     {# Carga asíncrona del SDK de Google Maps JavaScript #}
     {# Asegúrate que la clave API esté disponible en la variable de contexto de Django #}
-    <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyC_hXac88ZpMuvgbwsKF6_Eka5_2gNdItc&callback=initMap" async defer></script>
+    <script src="https://maps.googleapis.com/maps/api/js?key={{ Maps_API_KEY }}&callback=initMap" async defer></script>
     
     {# Cargar componente ETA #}
     <script src="{% static 'js/eta-display.js' %}"></script>
@@ -442,6 +621,56 @@
         
         // Iniciar verificación después de un breve delay
         setTimeout(checkETAReady, 1000);
+
+        // --- Actualización en vivo de Disponibilidad del Servicio (O2) ---
+        const availPanel = document.getElementById('availPanel');
+        const availShowBtn = document.getElementById('availShowBtn');
+        const availHideBtn = document.getElementById('availHideBtn');
+        availHideBtn.addEventListener('click', () => {
+            availPanel.style.display = 'none';
+            availShowBtn.style.display = 'block';
+        });
+        availShowBtn.addEventListener('click', () => {
+            availPanel.style.display = 'block';
+            availShowBtn.style.display = 'none';
+        });
+
+        function formatAgo(sec) {
+            if (sec === null || sec === undefined) return 'Sin señal';
+            if (sec < 60) return `hace ${sec} s`;
+            const min = Math.floor(sec / 60);
+            if (min < 60) return `hace ${min} min`;
+            return `hace ${Math.floor(min / 60)} h`;
+        }
+
+        async function loadAvailability() {
+            try {
+                const resp = await fetch('/api/disponibilidad/');
+                if (!resp.ok) return;
+                const d = await resp.json();
+
+                const statusBox = document.getElementById('availStatusBox');
+                statusBox.className = `avail-status ${d.estado}`;
+                document.getElementById('availStatusText').textContent = d.estado_texto;
+                document.getElementById('availBusesCount').textContent = `${d.buses_activos_count} / ${d.total_buses_registrados}`;
+                document.getElementById('availSpeed').textContent = d.velocidad_promedio_kmh !== null ? `${d.velocidad_promedio_kmh} km/h` : '—';
+                document.getElementById('availNextDep').textContent = d.proximo_horario ? d.proximo_horario.hora_salida : 'Fin turno';
+                document.getElementById('availLastAgo').textContent = formatAgo(d.ultima_actualizacion_seg);
+
+                const schedBox = document.getElementById('availSchedules');
+                if (d.horarios && d.horarios.length > 0) {
+                    schedBox.innerHTML = d.horarios.map(h =>
+                        `<div class="avail-sched-row"><span><strong>${h.hora_salida}</strong> · ${h.tipo}</span><span>${h.ruta}</span></div>`
+                    ).join('');
+                } else {
+                    schedBox.innerHTML = '<div style="color:#64748b;font-size:11.5px;">Sin horarios registrados.</div>';
+                }
+            } catch (e) {
+                console.error('Error cargando disponibilidad:', e);
+            }
+        }
+        loadAvailability();
+        setInterval(loadAvailability, 5000);
     </script>
     {% endblock %}
 </body>

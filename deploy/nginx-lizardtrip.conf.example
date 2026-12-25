@@ -1,0 +1,34 @@
+# Ejemplo de bloque Nginx en el VPS de Elastika.pe
+# Copiar a: /etc/nginx/sites-available/lizardtrip.conf
+# Activar:  sudo ln -s /etc/nginx/sites-available/lizardtrip.conf /etc/nginx/sites-enabled/
+# Probar:   sudo nginx -t && sudo systemctl reload nginx
+# SSL:      sudo certbot --nginx -d lizardtrip.tudominio.com
+
+server {
+    listen 80;
+    server_name lizardtrip.tudominio.com;
+
+    client_max_body_size 10M;
+
+    # Nota opcional para ESP32 + SIM800L (2G sin TLS moderno):
+    # Si certbot redirige todo HTTP->HTTPS, el SIM800L puede fallar.
+    # En ese caso, puedes mantener /api/gps/ sin redirección en HTTP
+    # (autenticado con X-Device-Token) y redirigir el resto a HTTPS.
+    # location /api/gps/ {
+    #     proxy_pass http://127.0.0.1:8010;
+    #     proxy_set_header Host $host;
+    #     proxy_set_header X-Real-IP $remote_addr;
+    #     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    #     proxy_set_header X-Forwarded-Proto $scheme;
+    # }
+
+    location / {
+        proxy_pass http://127.0.0.1:8010;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+}

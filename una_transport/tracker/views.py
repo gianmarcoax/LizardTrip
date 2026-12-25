@@ -1,14 +1,26 @@
+import csv
 import json
+import secrets
+from datetime import date, timedelta
 import requests
 
+from django.db import transaction
+from django.db.models import Avg, Count, Max, Min
 from django.shortcuts import render, redirect
 from django.contrib.auth import authenticate, login, logout # Importa la función logout
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
+from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_GET
 from django.conf import settings
-from .models import Ruta, Paradero, Bus, UbicacionBus, Horario
+from .models import Ruta, Paradero, Bus, UbicacionBus, Horario, PasoParadero
+from .utils.analisis_tiempos import (
+    calcular_analisis_horarios,
+    obtener_disponibilidad_servicio,
+    registrar_paso_paradero_si_aplica,
+)
+from .utils.distribucion import BLOQUES_SERVICIO, calcular_distribucion_flota, obtener_estado_bloques
 from geopy.distance import geodesic
 
 def paradero_info(request, paradero_id):
@@ -110,7 +122,7 @@ def home(request):
     context = {
         'rutas': rutas,
         'horarios': horarios,
-        'Maps_API_KEY': getattr(settings, 'Maps_API_KEY', ''),
+        'Maps_API_KEY': getattr(settings, 'MAPS_API_KEY', ''),
     }
     return render(request, 'tracker/home.html', context)
 
@@ -257,7 +269,7 @@ def procesar_ruta_con_segmentos(ruta, paraderos, orientacion):
         osrm_url += "?overview=full&geometries=polyline" 
 
         try:
-            response = requests.get(osrm_url)
+            response = requests.get(osrm_url, timeout=10)
             response.raise_for_status() 
             osrm_data = response.json()
 
@@ -289,6 +301,7 @@ def procesar_ruta_con_segmentos(ruta, paraderos, orientacion):
     formatted_paraderos = []
     for p in paraderos:
         formatted_paraderos.append({
+            'id': p.id,
             'nombre': p.nombre,
             'lat': float(p.latitud),
             'lng': float(p.longitud),
@@ -327,17 +340,22 @@ def update_location(request):
     try:
         data = json.loads(request.body)
         bus = Bus.objects.get(conductor=request.user)
-        # Marcar todas las ubicaciones anteriores como inactivas
-        UbicacionBus.objects.filter(bus=bus, activo=True).update(activo=False)
+        # Mantener historial reciente (5 min) para poder calcular velocidad y orientación
+        UbicacionBus.limpiar_ubicaciones_antiguas(minutos=5)
         UbicacionBus.objects.create(
             bus=bus,
             latitud=data['lat'],
             longitud=data['lng'],
+            origen='app',
             activo=True
         )
         # Actualizar la última actualización del bus
         bus.ultima_actualizacion = timezone.now()
         bus.save(update_fields=["ultima_actualizacion"])
+        try:
+            registrar_paso_paradero_si_aplica(bus, data['lat'], data['lng'], origen='app')
+        except Exception as geo_err:
+            print(f"Aviso geofence (app): {geo_err}")
         return JsonResponse({'success': True})
     except Bus.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Usuario no asignado a un bus.'}, status=403)
@@ -542,3 +560,464 @@ def get_buses_with_next_stop_mejorado(request):
             print(f"Error al procesar bus {bus.nombre}: {e}")
             continue
     return JsonResponse({'buses': buses_info, 'total': len(buses_info), 'timestamp': timezone.now().isoformat()})
+
+
+# --- API para Rastreadores Físicos ESP32 + GPS (autenticación por token) ---
+
+def _extract_device_token(request):
+    """Obtiene el token desde X-Device-Token o Authorization: Bearer <token>."""
+    token = request.headers.get('X-Device-Token', '').strip()
+    if token:
+        return token
+    auth = request.headers.get('Authorization', '').strip()
+    if auth.lower().startswith('bearer '):
+        return auth[7:].strip()
+    return ''
+
+
+def _authenticate_device_request(request):
+    token = _extract_device_token(request)
+    if not token:
+        return None, JsonResponse(
+            {'success': False, 'error': 'Falta el header X-Device-Token.'},
+            status=401,
+        )
+    bus = Bus.objects.filter(api_token=token, activo=True).first()
+    if not bus or not bus.api_token or not secrets.compare_digest(bus.api_token, token):
+        return None, JsonResponse(
+            {'success': False, 'error': 'Token de dispositivo inválido o bus inactivo.'},
+            status=401,
+        )
+    return bus, None
+
+
+def _parse_gps_point(data):
+    """Valida y normaliza un punto GPS recibido desde el ESP32."""
+    if not isinstance(data, dict):
+        return None, 'El punto debe ser un objeto JSON.'
+    try:
+        lat = float(data['lat'])
+        lng = float(data['lng'])
+    except (KeyError, TypeError, ValueError):
+        return None, 'Campos lat y lng requeridos y numéricos.'
+
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0):
+        return None, 'Coordenadas fuera de rango válido.'
+    if abs(lat) < 1e-6 and abs(lng) < 1e-6:
+        return None, 'Coordenadas inválidas (0, 0) - sin fix GPS.'
+
+    speed_kmh = data.get('speed_kmh')
+    if speed_kmh is not None:
+        try:
+            speed_kmh = float(speed_kmh)
+            if not (0.0 <= speed_kmh <= 150.0):
+                speed_kmh = None
+        except (TypeError, ValueError):
+            speed_kmh = None
+
+    heading = data.get('heading')
+    if heading is not None:
+        try:
+            heading = float(heading) % 360.0
+        except (TypeError, ValueError):
+            heading = None
+
+    satellites = data.get('satellites')
+    if satellites is not None:
+        try:
+            satellites = int(satellites)
+            if not (0 <= satellites <= 60):
+                satellites = None
+        except (TypeError, ValueError):
+            satellites = None
+
+    return {
+        'lat': lat,
+        'lng': lng,
+        'speed_kmh': speed_kmh,
+        'heading': heading,
+        'satellites': satellites,
+    }, None
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def gps_update_location(request):
+    """
+    Endpoint para rastreadores físicos ESP32 + GPS.
+    Autenticación: header X-Device-Token: <bus.api_token>
+    Body JSON: {"lat": -15.83, "lng": -70.02, "speed_kmh": 25.0, "heading": 180, "satellites": 8}
+    """
+    bus, error_resp = _authenticate_device_request(request)
+    if error_resp:
+        return error_resp
+
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({'success': False, 'error': 'JSON inválido.'}, status=400)
+
+    point, err = _parse_gps_point(data)
+    if err:
+        return JsonResponse({'success': False, 'error': err}, status=400)
+
+    UbicacionBus.limpiar_ubicaciones_antiguas(minutos=5)
+
+    ubicacion = UbicacionBus.objects.create(
+        bus=bus,
+        latitud=point['lat'],
+        longitud=point['lng'],
+        velocidad_kmh=point['speed_kmh'],
+        rumbo=point['heading'],
+        satelites=point['satellites'],
+        origen='gps',
+        activo=True,
+    )
+
+    now = timezone.now()
+    bus.ultima_actualizacion = now
+    update_fields = ['ultima_actualizacion']
+    if point['satellites'] is not None:
+        bus.ultimo_satelites = point['satellites']
+        update_fields.append('ultimo_satelites')
+    device_id = data.get('device_id')
+    if device_id and not bus.device_id:
+        bus.device_id = str(device_id)[:64]
+        update_fields.append('device_id')
+    bus.save(update_fields=update_fields)
+
+    try:
+        registrar_paso_paradero_si_aplica(
+            bus,
+            point['lat'],
+            point['lng'],
+            velocidad_kmh=point['speed_kmh'],
+            origen='gps',
+            ts=now,
+        )
+    except Exception as geo_err:
+        print(f"Aviso geofence (gps): {geo_err}")
+
+    return JsonResponse({
+        'success': True,
+        'bus_id': bus.id,
+        'bus': bus.nombre,
+        'location_id': ubicacion.id,
+        'server_time': now.isoformat(),
+    })
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def gps_batch_update(request):
+    """
+    Endpoint para vaciar el buffer offline del ESP32 cuando recupera conexión.
+    Body JSON: {"points": [{"lat": ..., "lng": ..., "speed_kmh": ..., "heading": ..., "satellites": ...}, ...]}
+    """
+    bus, error_resp = _authenticate_device_request(request)
+    if error_resp:
+        return error_resp
+
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({'success': False, 'error': 'JSON inválido.'}, status=400)
+
+    raw_points = data.get('points')
+    if not isinstance(raw_points, list) or len(raw_points) == 0:
+        return JsonResponse({'success': False, 'error': 'Se requiere una lista no vacía en "points".'}, status=400)
+    if len(raw_points) > 200:
+        return JsonResponse({'success': False, 'error': 'Máximo 200 puntos por lote.'}, status=400)
+
+    valid_objs = []
+    rejected = 0
+    last_satellites = None
+
+    for item in raw_points:
+        point, err = _parse_gps_point(item)
+        if err:
+            rejected += 1
+            continue
+        last_satellites = point['satellites'] if point['satellites'] is not None else last_satellites
+        valid_objs.append(
+            UbicacionBus(
+                bus=bus,
+                latitud=point['lat'],
+                longitud=point['lng'],
+                velocidad_kmh=point['speed_kmh'],
+                rumbo=point['heading'],
+                satelites=point['satellites'],
+                origen='gps',
+                activo=True,
+            )
+        )
+
+    if not valid_objs:
+        return JsonResponse({'success': False, 'accepted': 0, 'rejected': rejected, 'error': 'Ningún punto válido.'}, status=400)
+
+    UbicacionBus.limpiar_ubicaciones_antiguas(minutos=5)
+    now = timezone.now()
+    with transaction.atomic():
+        UbicacionBus.objects.bulk_create(valid_objs)
+        bus.ultima_actualizacion = now
+        update_fields = ['ultima_actualizacion']
+        if last_satellites is not None:
+            bus.ultimo_satelites = last_satellites
+            update_fields.append('ultimo_satelites')
+        bus.save(update_fields=update_fields)
+
+    return JsonResponse({
+        'success': True,
+        'bus_id': bus.id,
+        'bus': bus.nombre,
+        'accepted': len(valid_objs),
+        'rejected': rejected,
+        'server_time': now.isoformat(),
+    })
+
+
+@require_GET
+def gps_metrics(request):
+    """
+    Resumen de métricas para el borrador de tesis (JSON o CSV con ?format=csv).
+    """
+    qs = UbicacionBus.objects.select_related('bus').order_by('-timestamp')
+
+    if request.GET.get('format') == 'csv':
+        response = HttpResponse(content_type='text/csv; charset=utf-8')
+        response['Content-Disposition'] = 'attachment; filename="lizardtrip_ubicaciones.csv"'
+        writer = csv.writer(response)
+        writer.writerow(['id', 'bus', 'origen', 'latitud', 'longitud', 'velocidad_kmh', 'rumbo', 'satelites', 'activo', 'timestamp'])
+        for u in qs[:5000]:
+            writer.writerow([
+                u.id,
+                u.bus.nombre,
+                u.origen,
+                u.latitud,
+                u.longitud,
+                u.velocidad_kmh if u.velocidad_kmh is not None else '',
+                u.rumbo if u.rumbo is not None else '',
+                u.satelites if u.satelites is not None else '',
+                u.activo,
+                u.timestamp.isoformat(),
+            ])
+        return response
+
+    hace_5_min = timezone.now() - timedelta(minutes=5)
+    por_origen = list(qs.values('origen').annotate(total=Count('id')))
+    stats_velocidad = qs.filter(velocidad_kmh__isnull=False).aggregate(
+        promedio=Avg('velocidad_kmh'),
+        minima=Min('velocidad_kmh'),
+        maxima=Max('velocidad_kmh'),
+    )
+    por_bus = []
+    for bus in Bus.objects.all().order_by('id'):
+        b_qs = qs.filter(bus=bus)
+        ultimo = b_qs.first()
+        por_bus.append({
+            'bus_id': bus.id,
+            'nombre': bus.nombre,
+            'device_id': bus.device_id,
+            'tiene_token': bool(bus.api_token),
+            'activo_reciente': bool(bus.ultima_actualizacion and bus.ultima_actualizacion >= hace_5_min),
+            'total_puntos': b_qs.count(),
+            'puntos_gps': b_qs.filter(origen='gps').count(),
+            'puntos_app': b_qs.filter(origen='app').count(),
+            'satelites': bus.ultimo_satelites,
+            'ultima_actualizacion': bus.ultima_actualizacion.isoformat() if bus.ultima_actualizacion else None,
+            'ultima_velocidad_kmh': ultimo.velocidad_kmh if ultimo else None,
+        })
+
+    return JsonResponse({
+        'total_ubicaciones': qs.count(),
+        'por_origen': por_origen,
+        'velocidad_kmh': {
+            'promedio': round(stats_velocidad['promedio'], 2) if stats_velocidad['promedio'] is not None else None,
+            'minima': round(stats_velocidad['minima'], 2) if stats_velocidad['minima'] is not None else None,
+            'maxima': round(stats_velocidad['maxima'], 2) if stats_velocidad['maxima'] is not None else None,
+        },
+        'buses': por_bus,
+        'server_time': timezone.now().isoformat(),
+    })
+
+
+# --- Vistas y APIs O2 (Disponibilidad del servicio) y O3 (Análisis de tiempos) ---
+
+@require_GET
+def api_disponibilidad(request):
+    """API en vivo de disponibilidad del servicio, buses activos y horarios (O2)."""
+    return JsonResponse(obtener_disponibilidad_servicio())
+
+
+@require_GET
+def api_bus_distribucion(request):
+    """
+    API de distribución en tiempo real entre buses (bus de adelante, distancia
+    actual, separación ideal ± margen, instrucción y horario objetivo).
+    """
+    bus_raw = request.GET.get('bus_id')
+    ruta_raw = request.GET.get('ruta_id')
+    bus_id = int(bus_raw) if bus_raw and bus_raw.isdigit() else None
+    ruta_id = int(ruta_raw) if ruta_raw and ruta_raw.isdigit() else None
+
+    if bus_id is None and request.user.is_authenticated:
+        own_bus = Bus.objects.filter(conductor=request.user).first()
+        if own_bus:
+            bus_id = own_bus.id
+
+    data = calcular_distribucion_flota(ruta_id=ruta_id, bus_id=bus_id)
+    return JsonResponse(data)
+
+
+def distribucion_panel(request):
+    """Panel independiente de distribución de flota y vista por conductor."""
+    buses = Bus.objects.select_related('conductor', 'ruta_actual').filter(activo=True).order_by('id')
+    rutas = Ruta.objects.filter(activa=True).order_by('id')
+    return render(request, 'tracker/distribucion.html', {
+        'buses': buses,
+        'rutas': rutas,
+        'bloques_estado': obtener_estado_bloques(),
+    })
+
+
+def _parse_iso_date(value):
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value.strip())
+    except ValueError:
+        return None
+
+
+def analisis_dashboard(request):
+    """Panel web de análisis de tiempos: déficit, óptimo y exceso por hora (O3)."""
+    rutas = Ruta.objects.filter(activa=True).order_by('id')
+    hoy = timezone.localdate()
+    fecha_inicio_def = hoy - timedelta(days=6)
+    context = {
+        'rutas': rutas,
+        'fecha_inicio_default': fecha_inicio_def.isoformat(),
+        'fecha_fin_default': hoy.isoformat(),
+    }
+    return render(request, 'tracker/analisis.html', context)
+
+
+@require_GET
+def api_analisis_tiempos(request):
+    """
+    API JSON/CSV del módulo de análisis de tiempos (O3).
+    Parámetros: fecha_inicio (YYYY-MM-DD), fecha_fin (YYYY-MM-DD), ruta_id, orientacion, format=csv
+    """
+    fecha_inicio = _parse_iso_date(request.GET.get('fecha_inicio'))
+    fecha_fin = _parse_iso_date(request.GET.get('fecha_fin'))
+    ruta_raw = request.GET.get('ruta_id')
+    ruta_id = int(ruta_raw) if ruta_raw and ruta_raw.isdigit() else None
+    orientacion = request.GET.get('orientacion', '').strip().lower() or None
+
+    data = calcular_analisis_horarios(
+        fecha_inicio=fecha_inicio,
+        fecha_fin=fecha_fin,
+        ruta_id=ruta_id,
+        orientacion=orientacion,
+    )
+
+    # Adjuntar bloques oficiales de la UNAP y resumen rápido de O1/O2 para el panel de tesis
+    bloques_estado = obtener_estado_bloques()
+    total_gps = UbicacionBus.objects.filter(origen='gps').count()
+    total_app = UbicacionBus.objects.filter(origen='app').count()
+    buses_con_token = Bus.objects.filter(api_token__isnull=False).exclude(api_token='').count()
+    disponibilidad = obtener_disponibilidad_servicio()
+
+    # Resumen por bloque horario real (Mañana, Mediodía, Noche)
+    bloques_resumen = []
+    for b in BLOQUES_SERVICIO:
+        horas_bloque = [
+            f for f in data['franjas']
+            if (b['inicio'].hour <= f['hora'] < (b['fin'].hour + (1 if b['fin'].minute > 0 else 0)))
+        ]
+        con_datos = [f for f in horas_bloque if f['intervalo_prom_min'] is not None]
+        hw_prom = (
+            round(sum(f['intervalo_prom_min'] for f in con_datos) / len(con_datos), 2)
+            if con_datos else None
+        )
+        buses_prom = (
+            round(sum(f['buses_unicos_prom'] for f in con_datos if f['buses_unicos_prom'] is not None) / len(con_datos), 1)
+            if con_datos else None
+        )
+        if hw_prom is not None and hw_prom > b['intervalo_objetivo_min'] * 1.15:
+            estado_b = 'deficit'
+            accion_b = f"Espera alta ({hw_prom} min > {b['intervalo_objetivo_min']} min). Agregar +1 bus en esta ventana."
+        elif hw_prom is not None and hw_prom < b['intervalo_objetivo_min'] * 0.65:
+            estado_b = 'exceso'
+            accion_b = f"Buses muy pegados ({hw_prom} min). Espaciar salidas o reasignar 1 unidad."
+        elif any(f['estado'] == 'deficit' for f in horas_bloque if f['total_pasos'] >= 300):
+            peor = max((f for f in horas_bloque if f['intervalo_prom_min'] is not None), key=lambda x: x['intervalo_prom_min'])
+            estado_b = 'deficit'
+            accion_b = f"Pico crítico en {peor['hora_label']} ({peor['intervalo_prom_min']} min). Reforzar esa hora."
+        elif con_datos:
+            estado_b = 'optimo'
+            accion_b = 'Intervalo dentro del objetivo. Mantener programación actual.'
+        else:
+            estado_b = 'sin_datos'
+            accion_b = 'Sin registros en el rango seleccionado.'
+
+        bloques_resumen.append({
+            'clave': b['clave'],
+            'nombre': b['nombre'],
+            'short': b['short'],
+            'ventana': f"{b['inicio_str']} – {b['fin_str']}",
+            'intervalo_objetivo_min': b['intervalo_objetivo_min'],
+            'buses_objetivo': b['buses_objetivo'],
+            'intervalo_prom_min': hw_prom,
+            'buses_prom': buses_prom,
+            'estado': estado_b,
+            'accion': accion_b,
+        })
+
+    data['bloques_resumen'] = bloques_resumen
+    data['o1_resumen'] = {
+        'total_ubicaciones_gps': total_gps,
+        'total_ubicaciones_app': total_app,
+        'buses_con_token': buses_con_token,
+        'total_buses': Bus.objects.filter(activo=True).count(),
+    }
+    data['o2_resumen'] = {
+        'estado': disponibilidad['estado'],
+        'estado_texto': disponibilidad['estado_texto'],
+        'buses_activos_count': disponibilidad['buses_activos_count'],
+        'total_buses_registrados': disponibilidad['total_buses_registrados'],
+        'horarios_count': len(disponibilidad['horarios']),
+        'en_ventana_oficial': bloques_estado['en_servicio'],
+        'proximo_bloque': bloques_estado['proximo_bloque'],
+    }
+
+    if request.GET.get('format') == 'csv':
+        response = HttpResponse(content_type='text/csv; charset=utf-8')
+        response['Content-Disposition'] = 'attachment; filename="lizardtrip_analisis_tiempos.csv"'
+        writer = csv.writer(response)
+        writer.writerow([
+            'franja_horaria', 'nombre_franja', 'tipo', 'total_pasos',
+            'buses_activos_prom', 'buses_objetivo', 'diferencia_buses',
+            'intervalo_prom_min', 'umbral_min_min', 'umbral_max_min',
+            'tiempo_tramo_prom_min', 'velocidad_prom_kmh', 'estado', 'recomendacion',
+        ])
+        for f in data['franjas']:
+            writer.writerow([
+                f['hora_label'],
+                f['franja_nombre'],
+                f['franja_tipo'],
+                f['total_pasos'],
+                f['buses_unicos_prom'] if f['buses_unicos_prom'] is not None else '',
+                f['buses_objetivo'],
+                f['diferencia_buses'] if f['diferencia_buses'] is not None else '',
+                f['intervalo_prom_min'] if f['intervalo_prom_min'] is not None else '',
+                f['headway_min_min'],
+                f['headway_max_min'],
+                f['tiempo_tramo_prom_min'] if f['tiempo_tramo_prom_min'] is not None else '',
+                f['velocidad_prom_kmh'] if f['velocidad_prom_kmh'] is not None else '',
+                f['estado'],
+                f['recomendacion'],
+            ])
+        return response
+
+    return JsonResponse(data)

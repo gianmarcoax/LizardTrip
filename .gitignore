@@ -1,0 +1,28 @@
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+venv/
+.venv/
+env/
+
+# Python / Django
+__pycache__/
+*.py[cod]
+*$py.class
+staticfiles/
+*.log
+media/
+
+# Bases de datos locales (en producción se usa PostgreSQL en volumen Docker)
+db.sqlite3
+db.sqlite3-journal
+
+# Respaldos locales de exportación
+fixtures/local_dump.json
+
+# SO / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

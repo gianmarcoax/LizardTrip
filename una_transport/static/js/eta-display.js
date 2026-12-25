@@ -529,7 +529,8 @@ class ETADisplay {
      * Inicia las actualizaciones automáticas
      */
     startAutoUpdate() {
-        setInterval(() => {
+        if (this.autoUpdateTimer) clearInterval(this.autoUpdateTimer);
+        this.autoUpdateTimer = setInterval(() => {
             this.updateETAInfo();
         }, this.updateInterval);
     }
@@ -538,8 +539,9 @@ class ETADisplay {
      * Detiene las actualizaciones automáticas
      */
     stopAutoUpdate() {
-        if (this.updateInterval) {
-            clearInterval(this.updateInterval);
+        if (this.autoUpdateTimer) {
+            clearInterval(this.autoUpdateTimer);
+            this.autoUpdateTimer = null;
         }
     }
 

@@ -88,6 +88,18 @@
             <div id="status">Estado: Inactivo</div>
             <div id="currentLocation"></div>
         </div>
+        <div id="driverDistBar" style="margin-top:10px;padding:10px 12px;border-radius:8px;background:#eef2ff;border:1px solid #c7d2fe;font-size:13px;color:#1e293b;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;">
+            <div>
+                <strong id="distEstado">Distribución: calculando...</strong>
+                <div id="distInstruccion" style="font-size:12.5px;color:#334155;margin-top:2px;">Esperando señal GPS para comparar con el bus de adelante.</div>
+            </div>
+            <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;">
+                <span>Adelante: <strong id="distAdelante">—</strong></span>
+                <span>Ideal: <strong id="distIdeal">—</strong></span>
+                <span>Próx. salida: <strong id="distSalida">—</strong></span>
+                <a href="{% url 'distribucion_panel' %}" style="color:#1d4ed8;font-weight:700;">Ver flota ↗</a>
+            </div>
+        </div>
     </div>
     <div id="staffMap"></div>
 
@@ -427,6 +439,48 @@
     });
 
     document.getElementById('stopTracking').disabled = true;
+
+    // --- Indicador en vivo de distribución para este conductor ---
+    function fmtDistStaff(m) {
+        if (m === null || m === undefined) return '—';
+        return m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`;
+    }
+    async function loadDriverDistribution() {
+        try {
+            const resp = await fetch('/api/bus-distribucion/?bus_id={{ bus.id }}');
+            if (!resp.ok) return;
+            const d = await resp.json();
+            const b = d.bus_seleccionado;
+            const bar = document.getElementById('driverDistBar');
+            if (!b) return;
+
+            document.getElementById('distEstado').textContent = `Distribución: ${b.estado_label}`;
+            document.getElementById('distInstruccion').textContent = b.instruccion;
+            document.getElementById('distAdelante').textContent = b.bus_adelante
+                ? `${b.bus_adelante} (${fmtDistStaff(b.distancia_adelante_m)})`
+                : 'Ninguno';
+            document.getElementById('distIdeal').textContent = d.distancia_ideal_m
+                ? `${fmtDistStaff(d.distancia_ideal_m)} (±${fmtDistStaff(d.margen_m)})`
+                : '—';
+            document.getElementById('distSalida').textContent = b.horario_asignado && b.horario_asignado.proxima_salida
+                ? `${b.horario_asignado.proxima_salida} (${b.horario_asignado.bloque})`
+                : '—';
+
+            if (b.estado === 'mantener') {
+                bar.style.background = '#dcfce7'; bar.style.borderColor = '#86efac';
+            } else if (b.estado === 'reducir') {
+                bar.style.background = '#fee2e2'; bar.style.borderColor = '#fca5a5';
+            } else if (b.estado === 'acelerar') {
+                bar.style.background = '#fef3c7'; bar.style.borderColor = '#fcd34d';
+            } else {
+                bar.style.background = '#eef2ff'; bar.style.borderColor = '#c7d2fe';
+            }
+        } catch (e) {
+            console.error('Error cargando distribución:', e);
+        }
+    }
+    loadDriverDistribution();
+    setInterval(loadDriverDistribution, 4000);
 </script>
 
 {# Carga asíncrona del SDK de Google Maps JavaScript #}

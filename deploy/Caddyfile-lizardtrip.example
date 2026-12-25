@@ -1,0 +1,4 @@
+# Alternativa si en tu VPS de Elastika.pe usas Caddy como reverse proxy
+lizardtrip.tudominio.com {
+    reverse_proxy 127.0.0.1:8010
+}

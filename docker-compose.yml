@@ -1,0 +1,52 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: lizardtrip_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-lizardtrip}
+      POSTGRES_USER: ${POSTGRES_USER:-lizardtrip}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+    volumes:
+      - lizardtrip_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lizardtrip} -d ${POSTGRES_DB:-lizardtrip}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - lizardtrip_net
+
+  web:
+    build:
+      context: ./una_transport
+      dockerfile: Dockerfile
+    container_name: lizardtrip_web
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+    ports:
+      # Solo escucha en localhost del VPS para no chocar con otros proyectos
+      # y conectarse detrás de tu Nginx / Caddy / Traefik existente.
+      - "127.0.0.1:${APP_PORT:-8010}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/disponibilidad/', timeout=5)\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 25s
+    networks:
+      - lizardtrip_net
+
+volumes:
+  lizardtrip_pgdata:
+
+networks:
+  lizardtrip_net:
+    driver: bridge
