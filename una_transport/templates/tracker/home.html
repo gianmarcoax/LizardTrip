@@ -212,7 +212,7 @@
             <ul>
                 <li><a href="{% url 'home' %}">Inicio</a></li>
                 <li><a href="{% url 'distribucion_panel' %}">Distribución (Conductores)</a></li>
-                <li><a href="{% url 'analisis_dashboard' %}">Análisis de Tiempos</a></li>
+                <li><a href="{% url 'analisis_dashboard' %}">Estadísticas de Flota</a></li>
                 {% if user.is_authenticated %}
                     <li><a href="{% url 'staff_dashboard' %}">Panel de Personal</a></li>
                     <li><a href="{% url 'logout' %}">Cerrar Sesión</a></li>
@@ -269,7 +269,7 @@
             <div class="avail-schedules" id="availSchedules">
                 <div style="color:#64748b;font-size:11.5px;">Cargando horarios...</div>
             </div>
-            <a href="{% url 'analisis_dashboard' %}" class="avail-link">📊 Ver Análisis de Tiempos</a>
+            <a href="{% url 'analisis_dashboard' %}" class="avail-link">📊 Estadísticas de Flota</a>
             <a href="{% url 'distribucion_panel' %}" class="avail-link" style="background:#334155;margin-top:6px;">🧭 Panel Conductores</a>
         </div>
     </div>

@@ -944,19 +944,22 @@ def api_analisis_tiempos(request):
             round(sum(f['buses_unicos_prom'] for f in con_datos if f['buses_unicos_prom'] is not None) / len(con_datos), 1)
             if con_datos else None
         )
+        vel_vals = [f['velocidad_prom_kmh'] for f in con_datos if f['velocidad_prom_kmh'] is not None]
+        vel_prom_b = round(sum(vel_vals) / len(vel_vals), 1) if vel_vals else None
+        pasos_b = sum(f['total_pasos'] for f in horas_bloque)
         if hw_prom is not None and hw_prom > b['intervalo_objetivo_min'] * 1.15:
             estado_b = 'deficit'
-            accion_b = f"Espera alta ({hw_prom} min > {b['intervalo_objetivo_min']} min). Agregar +1 bus en esta ventana."
+            accion_b = f"Espera alta ({hw_prom} min > {b['intervalo_objetivo_min']} min). Agregar +1 bus en este turno."
         elif hw_prom is not None and hw_prom < b['intervalo_objetivo_min'] * 0.65:
             estado_b = 'exceso'
-            accion_b = f"Buses muy pegados ({hw_prom} min). Espaciar salidas o reasignar 1 unidad."
+            accion_b = f"Unidades muy pegadas ({hw_prom} min). Espaciar salidas o reasignar 1 bus."
         elif any(f['estado'] == 'deficit' for f in horas_bloque if f['total_pasos'] >= 300):
             peor = max((f for f in horas_bloque if f['intervalo_prom_min'] is not None), key=lambda x: x['intervalo_prom_min'])
             estado_b = 'deficit'
             accion_b = f"Pico crítico en {peor['hora_label']} ({peor['intervalo_prom_min']} min). Reforzar esa hora."
         elif con_datos:
             estado_b = 'optimo'
-            accion_b = 'Intervalo dentro del objetivo. Mantener programación actual.'
+            accion_b = 'Frecuencia equilibrada. Mantener programación actual.'
         else:
             estado_b = 'sin_datos'
             accion_b = 'Sin registros en el rango seleccionado.'
@@ -970,18 +973,18 @@ def api_analisis_tiempos(request):
             'buses_objetivo': b['buses_objetivo'],
             'intervalo_prom_min': hw_prom,
             'buses_prom': buses_prom,
+            'velocidad_prom_kmh': vel_prom_b,
+            'total_pasos': pasos_b,
             'estado': estado_b,
             'accion': accion_b,
         })
 
     data['bloques_resumen'] = bloques_resumen
-    data['o1_resumen'] = {
+    data['estado_flota'] = {
         'total_ubicaciones_gps': total_gps,
         'total_ubicaciones_app': total_app,
         'buses_con_token': buses_con_token,
         'total_buses': Bus.objects.filter(activo=True).count(),
-    }
-    data['o2_resumen'] = {
         'estado': disponibilidad['estado'],
         'estado_texto': disponibilidad['estado_texto'],
         'buses_activos_count': disponibilidad['buses_activos_count'],
@@ -989,6 +992,7 @@ def api_analisis_tiempos(request):
         'horarios_count': len(disponibilidad['horarios']),
         'en_ventana_oficial': bloques_estado['en_servicio'],
         'proximo_bloque': bloques_estado['proximo_bloque'],
+        'hora_servidor': disponibilidad['hora_servidor'],
     }
 
     if request.GET.get('format') == 'csv':

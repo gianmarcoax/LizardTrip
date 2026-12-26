@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Resultados y Análisis · LizardTrip</title>
+  <title>Estadísticas de Flota · LizardTrip</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <style>
     :root {
@@ -40,7 +40,7 @@
       top: 0;
       z-index: 20;
     }
-    .brand h1 { margin: 0; font-size: 18px; }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 700; }
     .brand small { color: var(--muted); font-size: 12px; }
     .nav-btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     a.btn, button.btn {
@@ -61,7 +61,7 @@
     .btn-primary { background: var(--primary) !important; border-color: var(--primary) !important; color: #fff !important; }
     .btn-green { background: #15803d !important; border-color: #16a34a !important; color: #fff !important; }
 
-    .container { max-width: 1360px; margin: 0 auto; padding: 18px 22px 44px; }
+    .container { max-width: 1380px; margin: 0 auto; padding: 18px 22px 48px; }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -71,7 +71,8 @@
     }
     .card h2 {
       margin: 0 0 4px;
-      font-size: 15.5px;
+      font-size: 15px;
+      font-weight: 700;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -82,70 +83,6 @@
       margin: 0 0 12px;
       font-size: 12.5px;
       color: var(--muted);
-    }
-
-    /* Bloque de 3 respuestas directas a la Matriz de Consistencia */
-    .matrix-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-    @media (max-width: 900px) { .matrix-grid { grid-template-columns: 1fr; } }
-    .matrix-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-top: 4px solid var(--primary);
-      border-radius: var(--radius);
-      padding: 14px 16px;
-    }
-    .matrix-card.o1 { border-top-color: #38bdf8; }
-    .matrix-card.o2 { border-top-color: #22c55e; }
-    .matrix-card.o3 { border-top-color: #f59e0b; }
-    .matrix-tag {
-      font-size: 11px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--muted);
-    }
-    .matrix-title { font-size: 15px; font-weight: 700; margin: 3px 0 8px; }
-    .matrix-big { font-size: 26px; font-weight: 800; line-height: 1.1; }
-    .matrix-desc { font-size: 12.5px; color: #cbd5e1; margin-top: 6px; }
-
-    /* Resumen de los 3 horarios oficiales */
-    .bloques-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
-    }
-    @media (max-width: 820px) { .bloques-grid { grid-template-columns: 1fr; } }
-    .bloque-card {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-left: 5px solid #475569;
-      border-radius: 10px;
-      padding: 13px 14px;
-    }
-    .bloque-card.deficit { border-left-color: var(--deficit); }
-    .bloque-card.optimo { border-left-color: var(--optimo); }
-    .bloque-card.exceso { border-left-color: var(--exceso); }
-    .bloque-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 4px;
-    }
-    .bloque-hours { font-size: 20px; font-weight: 800; }
-    .bloque-stat { font-size: 12.5px; color: #cbd5e1; margin-top: 4px; }
-    .bloque-action {
-      margin-top: 8px;
-      padding: 6px 9px;
-      border-radius: 7px;
-      background: rgba(255,255,255,0.05);
-      font-size: 12px;
-      font-weight: 600;
     }
 
     .filters {
@@ -166,13 +103,82 @@
       font-size: 13px;
     }
 
-    .charts-grid {
+    .kpis-grid {
       display: grid;
-      grid-template-columns: 1.4fr 1.1fr;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 900px) { .kpis-grid { grid-template-columns: repeat(2, 1fr); } }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--primary);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .kpi.warn { border-top-color: var(--deficit); }
+    .kpi.ok { border-top-color: var(--optimo); }
+    .kpi.amber { border-top-color: var(--exceso); }
+    .kpi-lbl { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; font-weight: 600; }
+    .kpi-val { font-size: 26px; font-weight: 800; margin: 5px 0 3px; line-height: 1.1; }
+    .kpi-sub { font-size: 12px; color: #cbd5e1; }
+
+    .bloques-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 840px) { .bloques-grid { grid-template-columns: 1fr; } }
+    .bloque-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 5px solid #475569;
+      border-radius: 10px;
+      padding: 13px 14px;
+    }
+    .bloque-card.deficit { border-left-color: var(--deficit); }
+    .bloque-card.optimo { border-left-color: var(--optimo); }
+    .bloque-card.exceso { border-left-color: var(--exceso); }
+    .bloque-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .bloque-hours { font-size: 20px; font-weight: 800; }
+    .bloque-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin: 10px 0 8px;
+    }
+    .bm {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 7px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .bm strong { display: block; color: var(--text); font-size: 13px; margin-top: 1px; }
+    .bloque-action {
+      padding: 6px 9px;
+      border-radius: 7px;
+      background: rgba(255,255,255,0.05);
+      font-size: 12px;
+      color: #e2e8f0;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1.35fr 1.05fr;
       gap: 14px;
       margin-bottom: 16px;
     }
-    @media (max-width: 980px) { .charts-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 980px) { .two-col { grid-template-columns: 1fr; } }
+    .equal-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 980px) { .equal-col { grid-template-columns: 1fr; } }
     .chart-box { position: relative; height: 270px; }
 
     .badge {
@@ -188,97 +194,62 @@
     .badge.exceso { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
     .badge.sin_datos { background: #334155; color: #94a3b8; }
 
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td {
-      padding: 9px 10px;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-    }
-    th {
-      color: var(--muted);
+    .source-tag {
       font-size: 11.5px;
-      text-transform: uppercase;
-      background: rgba(15, 23, 42, 0.45);
-    }
-    .table-wrap { overflow-x: auto; }
-    .source-banner {
-      font-size: 11.5px;
-      font-weight: 700;
+      font-weight: 600;
       padding: 4px 10px;
       border-radius: 999px;
       background: #334155;
       color: #cbd5e1;
     }
-    .source-banner.simulados { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
-    .source-banner.reales { background: rgba(34, 197, 94, 0.2); color: #86efac; }
-    details summary {
-      cursor: pointer;
-      font-size: 14px;
-      font-weight: 700;
-      color: #cbd5e1;
-      padding: 4px 0;
+    .source-tag.simulados { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+    .source-tag.reales { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.35px;
+      background: rgba(15, 23, 42, 0.45);
     }
+    .table-wrap { overflow-x: auto; }
     .empty-msg { padding: 18px; text-align: center; color: var(--muted); font-size: 13px; }
+    .bar-mini {
+      height: 6px;
+      background: #0b1220;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .bar-mini > div { height: 100%; border-radius: 999px; background: var(--primary); }
   </style>
 </head>
 <body>
 <header>
   <div class="brand">
-    <h1>📊 Resumen de Resultados · LizardTrip</h1>
-    <small>Vista clara para la tesis · Alineada con la Matriz de Consistencia (O1, O2 y O3)</small>
+    <h1>📊 Estadísticas de Flota</h1>
+    <small>Control de frecuencia, tiempos de espera y distribución de buses · UNA Puno</small>
   </div>
   <div class="nav-btns">
-    <span id="sourceBanner" class="source-banner">Cargando...</span>
+    <span id="sourceTag" class="source-tag">Cargando...</span>
     <a href="{% url 'distribucion_panel' %}" class="btn btn-primary">🧭 Panel Conductores</a>
-    <a id="exportCsvLink" href="/api/analisis-tiempos/?format=csv" class="btn btn-green">⬇ CSV</a>
+    <a id="exportCsvLink" href="/api/analisis-tiempos/?format=csv" class="btn btn-green">⬇ Exportar CSV</a>
     <a href="{% url 'home' %}" class="btn">← Mapa</a>
   </div>
 </header>
 
 <div class="container">
-  <!-- 1. RESUMEN EJECUTIVO POR OBJETIVO (O1, O2, O3) -->
-  <div class="matrix-grid">
-    <div class="matrix-card o1">
-      <div class="matrix-tag">O1 · Nodo de telemetría</div>
-      <div class="matrix-title">Registro y transmisión GPS</div>
-      <div class="matrix-big" id="o1Big">—</div>
-      <div class="matrix-desc" id="o1Desc">Cargando métricas de telemetría...</div>
-    </div>
-    <div class="matrix-card o2">
-      <div class="matrix-tag">O2 · Plataforma web</div>
-      <div class="matrix-title">Ubicación y disponibilidad</div>
-      <div class="matrix-big" id="o2Big">—</div>
-      <div class="matrix-desc" id="o2Desc">Consultando estado del servicio...</div>
-    </div>
-    <div class="matrix-card o3">
-      <div class="matrix-tag">O3 · Módulo de análisis</div>
-      <div class="matrix-title">Horarios con déficit o exceso</div>
-      <div class="matrix-big" id="o3Big">—</div>
-      <div class="matrix-desc" id="o3Desc">Analizando intervalos entre buses...</div>
-    </div>
-  </div>
-
-  <!-- 2. LOS 3 BLOQUES HORARIOS OFICIALES -->
-  <div class="card">
-    <h2>
-      <span>Diagnóstico en las 3 ventanas oficiales de salida</span>
-      <span style="font-size:12px;color:var(--muted);font-weight:500;">Meta: 5 buses en operación</span>
-    </h2>
-    <p class="card-sub">Responde directamente a la pregunta del Objetivo 3: <em>¿en qué horarios faltan o sobran buses?</em></p>
-    <div id="bloquesGrid" class="bloques-grid">
-      <div class="empty-msg">Cargando ventanas horarias...</div>
-    </div>
-  </div>
-
-  <!-- 3. FILTROS -->
+  <!-- 1. Filtros del periodo -->
   <div class="card">
     <form id="filterForm" class="filters">
       <div class="field">
-        <label>Fecha inicio</label>
+        <label>Desde</label>
         <input id="fInicio" type="date" value="{{ fecha_inicio_default }}">
       </div>
       <div class="field">
-        <label>Fecha fin</label>
+        <label>Hasta</label>
         <input id="fFin" type="date" value="{{ fecha_fin_default }}">
       </div>
       <div class="field">
@@ -298,87 +269,150 @@
           <option value="vuelta">Solo Vuelta</option>
         </select>
       </div>
-      <button type="submit" class="btn btn-primary" style="justify-content:center;">Actualizar</button>
+      <button type="submit" class="btn btn-primary" style="justify-content:center;">Aplicar filtro</button>
     </form>
   </div>
 
-  <!-- 4. SOLO 2 GRÁFICAS CLAVE Y LEGIBLES -->
-  <div class="charts-grid">
+  <!-- 2. KPIs principales de operación -->
+  <div class="kpis-grid">
+    <div class="kpi">
+      <div class="kpi-lbl">Espera promedio</div>
+      <div class="kpi-val" id="kpiHeadway">—</div>
+      <div class="kpi-sub" id="kpiHeadwaySub">Intervalo entre buses en paradero</div>
+    </div>
+    <div class="kpi ok">
+      <div class="kpi-lbl">Buses activos ahora</div>
+      <div class="kpi-val" id="kpiLive">—</div>
+      <div class="kpi-sub" id="kpiLiveSub">Consultando estado en vivo...</div>
+    </div>
+    <div class="kpi warn">
+      <div class="kpi-lbl">Franja más crítica</div>
+      <div class="kpi-val" id="kpiCritica" style="font-size:20px;margin-top:8px;">—</div>
+      <div class="kpi-sub" id="kpiCriticaSub">Mayor tiempo de espera registrado</div>
+    </div>
+    <div class="kpi amber">
+      <div class="kpi-lbl">Regularidad del servicio</div>
+      <div class="kpi-val" id="kpiCumpl">—</div>
+      <div class="kpi-sub" id="kpiCumplSub">Horas dentro del intervalo meta</div>
+    </div>
+  </div>
+
+  <!-- 3. Estado por turno oficial -->
+  <div class="card">
+    <h2>
+      <span>Resumen por turno de salida</span>
+      <span style="font-size:12px;color:var(--muted);font-weight:500;">Meta base: 5 unidades por turno</span>
+    </h2>
+    <p class="card-sub">Comparativa de las tres ventanas oficiales del servicio universitario para decidir refuerzos o reasignaciones.</p>
+    <div id="bloquesGrid" class="bloques-grid">
+      <div class="empty-msg">Cargando turnos...</div>
+    </div>
+  </div>
+
+  <!-- 4. Gráficas operativas principales -->
+  <div class="two-col">
     <div class="card" style="margin-bottom:0;">
-      <h2>¿Cuánto esperan los estudiantes entre un bus y otro?</h2>
+      <h2>Tiempo de espera entre buses por hora</h2>
       <p class="card-sub">
-        <span style="color:#fca5a5;">■ Rojo</span> = espera larga (déficit) ·
-        <span style="color:#86efac;">■ Verde</span> = espera adecuada ·
-        <span style="color:#fcd34d;">■ Amarillo</span> = buses muy pegados (exceso)
+        <span style="color:#fca5a5;">■ Rojo</span> espera alta (déficit) ·
+        <span style="color:#86efac;">■ Verde</span> en rango ·
+        <span style="color:#fcd34d;">■ Amarillo</span> buses muy seguidos (exceso)
       </p>
       <div class="chart-box"><canvas id="chartHeadway"></canvas></div>
     </div>
     <div class="card" style="margin-bottom:0;">
-      <h2>Buses operando vs. meta recomendada</h2>
-      <p class="card-sub">Compara el promedio de buses activos por hora frente a la meta de la franja.</p>
+      <h2>Unidades en operación vs. meta</h2>
+      <p class="card-sub">Promedio diario de buses distintos detectados por hora frente a la flota requerida.</p>
       <div class="chart-box"><canvas id="chartBuses"></canvas></div>
     </div>
   </div>
 
-  <!-- 5. TABLA SIMPLIFICADA SOLO CON HORAS QUE TIENEN DATOS -->
+  <!-- 5. Detalle operativo por hora -->
   <div class="card" style="margin-top:16px;">
-    <h2>¿Qué decisión tomar en cada hora?</h2>
-    <p class="card-sub">Resumen claro para la gestión y distribución de las unidades.</p>
+    <h2>
+      <span>Plan de acción por hora</span>
+      <span id="tableMeta" style="font-size:12px;color:var(--muted);font-weight:500;">—</span>
+    </h2>
+    <p class="card-sub">Recomendaciones automáticas según el intervalo observado y la cantidad de buses activos.</p>
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
             <th>Hora</th>
-            <th>Espera prom.</th>
+            <th>Turno</th>
+            <th>Pasos</th>
             <th>Buses (real / meta)</th>
+            <th>Espera prom.</th>
+            <th>Vel. prom.</th>
             <th>Estado</th>
-            <th>Acción recomendada</th>
+            <th>Acción sugerida</th>
           </tr>
         </thead>
         <tbody id="franjasBody">
-          <tr><td colspan="5" class="empty-msg">Cargando...</td></tr>
+          <tr><td colspan="8" class="empty-msg">Cargando datos...</td></tr>
         </tbody>
       </table>
     </div>
   </div>
 
-  <!-- 6. DETALLE POR PARADERO (PLEGABLE PARA NO SATURAR LA VISTA) -->
-  <div class="card">
-    <details>
-      <summary>Ver detalle técnico por paradero (tiempos de espera y tramo)</summary>
-      <div class="table-wrap" style="margin-top:12px;">
+  <!-- 6. Desempeño por bus y paraderos críticos -->
+  <div class="equal-col">
+    <div class="card" style="margin-bottom:0;">
+      <h2>Actividad por unidad (bus)</h2>
+      <p class="card-sub">Cantidad de pasos registrados en paraderos, velocidad y último reporte del periodo.</p>
+      <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Orden</th>
-              <th>Paradero</th>
-              <th>Sentido</th>
+              <th>Bus</th>
               <th>Pasos</th>
-              <th>Espera prom. (min)</th>
-              <th>Tramo prom. (min)</th>
+              <th>Vel. prom.</th>
+              <th>Tramo prom.</th>
+              <th>Último dato</th>
             </tr>
           </thead>
-          <tbody id="paraderosBody">
-            <tr><td colspan="6" class="empty-msg">Cargando...</td></tr>
+          <tbody id="busesBody">
+            <tr><td colspan="5" class="empty-msg">Cargando unidades...</td></tr>
           </tbody>
         </table>
       </div>
-    </details>
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+      <h2>Paraderos con mayor tiempo de espera</h2>
+      <p class="card-sub">Ordenados de mayor a menor espera promedio para priorizar control de despacho.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Paradero</th>
+              <th>Sentido</th>
+              <th>Pasos</th>
+              <th>Espera prom.</th>
+              <th>Tramo prom.</th>
+            </tr>
+          </thead>
+          <tbody id="paraderosBody">
+            <tr><td colspan="5" class="empty-msg">Cargando paraderos...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 </div>
 
 <script>
 const STATE_LABELS = {
-  deficit: "Déficit (faltan buses)",
+  deficit: "Déficit",
   optimo: "Óptimo",
-  exceso: "Exceso (sobran / pegados)",
-  sin_datos: "Sin salidas",
+  exceso: "Exceso",
+  sin_datos: "Sin datos",
 };
 const SOURCE_LABELS = {
-  sin_datos: "Sin datos",
-  simulados: "Datos simulados",
-  reales: "Datos reales",
-  mixto: "Mixto (Real + Simulado)",
+  sin_datos: "Sin registros",
+  simulados: "Histórico de prueba",
+  reales: "Datos en vivo",
+  mixto: "Datos mixtos",
 };
 
 let chartHeadway = null;
@@ -400,7 +434,6 @@ function buildQuery() {
 function renderCharts(conDatos) {
   if (typeof Chart === "undefined") return;
   const labels = conDatos.map(f => `${String(f.hora).padStart(2, "0")}:00`);
-  const hwVals = conDatos.map(f => f.intervalo_prom_min);
   const hwColors = conDatos.map(f =>
     f.estado === "deficit" ? "rgba(239,68,68,0.88)" :
     f.estado === "exceso" ? "rgba(245,158,11,0.88)" :
@@ -413,8 +446,8 @@ function renderCharts(conDatos) {
     data: {
       labels,
       datasets: [
-        { label: "Espera prom. (min)", data: hwVals, backgroundColor: hwColors, borderRadius: 6 },
-        { label: "Límite máx. (déficit)", data: conDatos.map(f => f.headway_max_min), type: "line", borderColor: "#ef4444", borderDash: [5, 4], pointRadius: 0 },
+        { label: "Espera prom. (min)", data: conDatos.map(f => f.intervalo_prom_min), backgroundColor: hwColors, borderRadius: 6 },
+        { label: "Límite máx.", data: conDatos.map(f => f.headway_max_min), type: "line", borderColor: "#ef4444", borderDash: [5, 4], pointRadius: 0 },
       ],
     },
     options: {
@@ -434,7 +467,7 @@ function renderCharts(conDatos) {
       labels,
       datasets: [
         { label: "Buses activos prom.", data: conDatos.map(f => f.buses_unicos_prom), backgroundColor: "rgba(59,130,246,0.88)", borderRadius: 6 },
-        { label: "Meta de la franja", data: conDatos.map(f => f.buses_objetivo), type: "line", borderColor: "#22c55e", borderWidth: 2, pointRadius: 3 },
+        { label: "Meta del turno", data: conDatos.map(f => f.buses_objetivo), type: "line", borderColor: "#22c55e", borderWidth: 2, pointRadius: 3 },
       ],
     },
     options: {
@@ -442,7 +475,7 @@ function renderCharts(conDatos) {
       plugins: { legend: { labels: { color: "#cbd5e1", font: { size: 11 } } } },
       scales: {
         x: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(51,65,85,0.3)" } },
-        y: { beginAtZero: true, title: { display: true, text: "Buses", color: "#94a3b8" }, ticks: { color: "#94a3b8", stepSize: 1 }, grid: { color: "rgba(51,65,85,0.3)" } },
+        y: { beginAtZero: true, title: { display: true, text: "Unidades", color: "#94a3b8" }, ticks: { color: "#94a3b8", stepSize: 1 }, grid: { color: "rgba(51,65,85,0.3)" } },
       },
     },
   });
@@ -452,34 +485,36 @@ async function loadAnalisis() {
   const qs = buildQuery();
   document.getElementById("exportCsvLink").href = `/api/analisis-tiempos/?${qs}${qs ? "&" : ""}format=csv`;
   const resp = await fetch(`/api/analisis-tiempos/?${qs}`);
+  if (!resp.ok) return;
   const data = await resp.json();
   const r = data.resumen;
+  const ef = data.estado_flota || {};
 
-  const banner = document.getElementById("sourceBanner");
-  banner.className = `source-banner ${r.fuente_datos}`;
-  banner.textContent = `${SOURCE_LABELS[r.fuente_datos] || r.fuente_datos} · ${r.total_eventos} pasos`;
+  const tag = document.getElementById("sourceTag");
+  tag.className = `source-tag ${r.fuente_datos}`;
+  tag.textContent = `${SOURCE_LABELS[r.fuente_datos] || r.fuente_datos} · ${r.dias_analizados} día(s)`;
 
-  // O1
-  const o1 = data.o1_resumen || {};
-  document.getElementById("o1Big").textContent = `${o1.buses_con_token ?? 0} / ${o1.total_buses ?? 0} nodos`;
-  document.getElementById("o1Desc").textContent =
-    `Buses configurados con token GPS. Registros recibidos: ${o1.total_ubicaciones_gps ?? 0} por GPS/ESP32 y ${o1.total_ubicaciones_app ?? 0} por app.`;
+  // KPIs
+  document.getElementById("kpiHeadway").textContent = r.intervalo_global_min !== null ? `${r.intervalo_global_min} min` : "—";
+  document.getElementById("kpiHeadwaySub").textContent = `${r.total_eventos} pasos analizados`;
 
-  // O2
-  const o2 = data.o2_resumen || {};
-  document.getElementById("o2Big").textContent = `${o2.buses_activos_count ?? 0} activos ahora`;
-  document.getElementById("o2Desc").textContent =
-    `${o2.estado_texto || "—"}. Horarios publicados: ${o2.horarios_count ?? 0}. ` +
-    (o2.proximo_bloque ? `Próxima ventana: ${o2.proximo_bloque.short} (${o2.proximo_bloque.inicio}).` : "");
+  document.getElementById("kpiLive").textContent = `${ef.buses_activos_count ?? 0} / ${ef.total_buses_registrados ?? 0}`;
+  document.getElementById("kpiLiveSub").textContent =
+    (ef.estado_texto || "Sin datos") + (ef.hora_servidor ? ` · ${ef.hora_servidor}` : "");
 
-  // O3
-  document.getElementById("o3Big").textContent =
-    `${r.horas_deficit} déficit · ${r.horas_exceso} exceso`;
-  document.getElementById("o3Desc").textContent = r.hora_critica
-    ? `Hora más crítica: ${r.hora_critica.hora_label} (${r.hora_critica.intervalo_prom_min} min de espera). Horas óptimas: ${r.horas_optimo}.`
-    : "No hay suficientes registros en el rango elegido.";
+  if (r.hora_critica) {
+    document.getElementById("kpiCritica").textContent = r.hora_critica.hora_label;
+    document.getElementById("kpiCriticaSub").textContent = `${r.hora_critica.intervalo_prom_min} min de espera promedio`;
+  } else {
+    document.getElementById("kpiCritica").textContent = "—";
+    document.getElementById("kpiCriticaSub").textContent = "Sin registros suficientes";
+  }
 
-  // Bloques oficiales
+  document.getElementById("kpiCumpl").textContent = r.horas_con_datos ? `${r.pct_cumplimiento}%` : "—";
+  document.getElementById("kpiCumplSub").textContent =
+    `${r.horas_optimo} óptimas · ${r.horas_deficit} déficit · ${r.horas_exceso} exceso`;
+
+  // Turnos oficiales
   document.getElementById("bloquesGrid").innerHTML = (data.bloques_resumen || []).map(b => `
     <div class="bloque-card ${b.estado}">
       <div class="bloque-top">
@@ -487,44 +522,72 @@ async function loadAnalisis() {
         <span class="badge ${b.estado}">${STATE_LABELS[b.estado]}</span>
       </div>
       <div class="bloque-hours">${b.ventana}</div>
-      <div class="bloque-stat">
-        Espera prom.: <strong>${b.intervalo_prom_min !== null ? b.intervalo_prom_min + " min" : "—"}</strong>
-        (meta ≤ ${b.intervalo_objetivo_min} min) ·
-        Buses: <strong>${b.buses_prom !== null ? b.buses_prom : "—"} / ${b.buses_objetivo}</strong>
+      <div class="bloque-metrics">
+        <div class="bm">Espera prom.<strong>${b.intervalo_prom_min !== null ? b.intervalo_prom_min + " min" : "—"}</strong></div>
+        <div class="bm">Buses / meta<strong>${b.buses_prom !== null ? b.buses_prom : "—"} / ${b.buses_objetivo}</strong></div>
+        <div class="bm">Vel. prom.<strong>${b.velocidad_prom_kmh !== null ? b.velocidad_prom_kmh + " km/h" : "—"}</strong></div>
       </div>
-      <div class="bloque-action">→ ${b.accion}</div>
+      <div class="bloque-action">${b.accion}</div>
     </div>
   `).join("");
 
   const conDatos = (data.franjas || []).filter(f => f.total_pasos > 0);
   renderCharts(conDatos);
 
+  document.getElementById("tableMeta").textContent = `${conDatos.length} franja(s) con actividad`;
   const fBody = document.getElementById("franjasBody");
   if (conDatos.length === 0) {
-    fBody.innerHTML = `<tr><td colspan="5" class="empty-msg">No hay datos en las fechas seleccionadas.</td></tr>`;
+    fBody.innerHTML = `<tr><td colspan="8" class="empty-msg">Sin registros para los filtros seleccionados.</td></tr>`;
   } else {
     fBody.innerHTML = conDatos.map(f => `
       <tr>
         <td><strong>${f.hora_label}</strong></td>
-        <td>${f.intervalo_prom_min !== null ? `<strong>${f.intervalo_prom_min} min</strong>` : "—"}</td>
+        <td>${f.franja_nombre}</td>
+        <td>${f.total_pasos}</td>
         <td>${f.buses_unicos_prom !== null ? f.buses_unicos_prom : "—"} / ${f.buses_objetivo}</td>
+        <td><strong>${f.intervalo_prom_min !== null ? f.intervalo_prom_min + " min" : "—"}</strong></td>
+        <td>${f.velocidad_prom_kmh !== null ? f.velocidad_prom_kmh + " km/h" : "—"}</td>
         <td><span class="badge ${f.estado}">${STATE_LABELS[f.estado]}</span></td>
         <td style="font-size:12.5px;color:#cbd5e1;">${f.recomendacion}</td>
       </tr>
     `).join("");
   }
 
-  const pBody = document.getElementById("paraderosBody");
-  if (!data.paraderos || data.paraderos.length === 0) {
-    pBody.innerHTML = `<tr><td colspan="6" class="empty-msg">Sin registros por paradero.</td></tr>`;
+  // Actividad por bus
+  const buses = data.buses_resumen || [];
+  const maxPasos = buses.length ? Math.max(...buses.map(x => x.total_pasos), 1) : 1;
+  const bBody = document.getElementById("busesBody");
+  if (buses.length === 0) {
+    bBody.innerHTML = `<tr><td colspan="5" class="empty-msg">Sin actividad por unidad en este rango.</td></tr>`;
   } else {
-    pBody.innerHTML = data.paraderos.map(p => `
+    bBody.innerHTML = buses.map(b => `
       <tr>
-        <td>${p.orden}</td>
+        <td>
+          <strong>${b.nombre}</strong>
+          <div class="bar-mini"><div style="width:${Math.round((b.total_pasos / maxPasos) * 100)}%;"></div></div>
+        </td>
+        <td>${b.total_pasos}</td>
+        <td>${b.velocidad_prom_kmh !== null ? b.velocidad_prom_kmh + " km/h" : "—"}</td>
+        <td>${b.tramo_prom_min !== null ? b.tramo_prom_min + " min" : "—"}</td>
+        <td style="font-size:12px;color:var(--muted);">${b.ultimo_registro || "—"}</td>
+      </tr>
+    `).join("");
+  }
+
+  // Paraderos ordenados por mayor espera promedio
+  const paraderos = [...(data.paraderos || [])].sort(
+    (a, b) => (b.espera_prom_min ?? -1) - (a.espera_prom_min ?? -1)
+  );
+  const pBody = document.getElementById("paraderosBody");
+  if (paraderos.length === 0) {
+    pBody.innerHTML = `<tr><td colspan="5" class="empty-msg">Sin datos por paradero en este rango.</td></tr>`;
+  } else {
+    pBody.innerHTML = paraderos.map(p => `
+      <tr>
         <td><strong>${p.nombre}</strong></td>
         <td>${p.orientacion === "ida" ? "Ida" : "Vuelta"}</td>
         <td>${p.total_pasos}</td>
-        <td>${p.espera_prom_min !== null ? p.espera_prom_min + " min" : "—"}</td>
+        <td><strong>${p.espera_prom_min !== null ? p.espera_prom_min + " min" : "—"}</strong></td>
         <td>${p.tramo_prom_min !== null ? p.tramo_prom_min + " min" : "—"}</td>
       </tr>
     `).join("");

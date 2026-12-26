@@ -319,6 +319,43 @@ def calcular_analisis_horarios(
         })
     paraderos_resultado.sort(key=lambda x: (x['orientacion'], x['orden']))
 
+    # Resumen operativo por bus (pasos, velocidad promedio, tramo promedio y último registro)
+    buses_map = defaultdict(lambda: {
+        'bus_id': 0,
+        'nombre': '',
+        'total_pasos': 0,
+        'velocidades': [],
+        'tramos_s': [],
+        'ultimo_ts': None,
+    })
+    for ev in eventos:
+        bm = buses_map[ev.bus_id]
+        bm['bus_id'] = ev.bus_id
+        bm['nombre'] = ev.bus.nombre
+        bm['total_pasos'] += 1
+        if ev.velocidad_kmh is not None:
+            bm['velocidades'].append(ev.velocidad_kmh)
+        if ev.tiempo_desde_paradero_anterior_s is not None and 15 <= ev.tiempo_desde_paradero_anterior_s <= 3600:
+            bm['tramos_s'].append(ev.tiempo_desde_paradero_anterior_s)
+        if bm['ultimo_ts'] is None or ev.timestamp > bm['ultimo_ts']:
+            bm['ultimo_ts'] = ev.timestamp
+
+    buses_resumen = []
+    for bm in buses_map.values():
+        buses_resumen.append({
+            'bus_id': bm['bus_id'],
+            'nombre': bm['nombre'],
+            'total_pasos': bm['total_pasos'],
+            'velocidad_prom_kmh': round(sum(bm['velocidades']) / len(bm['velocidades']), 1) if bm['velocidades'] else None,
+            'tramo_prom_min': round((sum(bm['tramos_s']) / len(bm['tramos_s'])) / 60.0, 2) if bm['tramos_s'] else None,
+            'ultimo_registro': timezone.localtime(bm['ultimo_ts']).strftime('%d/%m %H:%M') if bm['ultimo_ts'] else None,
+        })
+    buses_resumen.sort(key=lambda x: x['total_pasos'], reverse=True)
+
+    # Porcentaje de horas con operación óptima (cumplimiento)
+    horas_con_datos = sum(1 for f in franjas_resultado if f['total_pasos'] > 0)
+    pct_optimo = round((conteo_estados['optimo'] / horas_con_datos) * 100.0, 1) if horas_con_datos else 0.0
+
     con_headway = [f for f in franjas_resultado if f['intervalo_prom_min'] is not None]
     hora_critica = max(con_headway, key=lambda x: x['intervalo_prom_min']) if con_headway else None
     hora_mejor = min(con_headway, key=lambda x: x['intervalo_prom_min']) if con_headway else None
@@ -341,10 +378,12 @@ def calcular_analisis_horarios(
             'fuente_datos': fuente_datos,
             'pct_simulados': pct_sim,
             'por_origen': dict(conteo_origen),
+            'horas_con_datos': horas_con_datos,
             'horas_deficit': conteo_estados['deficit'],
             'horas_optimo': conteo_estados['optimo'],
             'horas_exceso': conteo_estados['exceso'],
             'horas_sin_datos': conteo_estados['sin_datos'],
+            'pct_cumplimiento': pct_optimo,
             'intervalo_global_min': (
                 round(sum(todos_intervalos_min) / len(todos_intervalos_min), 2)
                 if todos_intervalos_min
@@ -369,6 +408,7 @@ def calcular_analisis_horarios(
         },
         'franjas': franjas_resultado,
         'paraderos': paraderos_resultado,
+        'buses_resumen': buses_resumen,
         'rango_fechas': {
             'inicio': fecha_inicio.isoformat() if fecha_inicio else None,
             'fin': fecha_fin.isoformat() if fecha_fin else None,
