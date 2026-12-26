@@ -96,8 +96,8 @@
             <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;">
                 <span>Adelante: <strong id="distAdelante">—</strong></span>
                 <span>Ideal: <strong id="distIdeal">—</strong></span>
-                <span>Próx. salida: <strong id="distSalida">—</strong></span>
-                <a href="{% url 'distribucion_panel' %}" style="color:#1d4ed8;font-weight:700;">Ver flota ↗</a>
+                <span>Vueltas hoy: <strong id="distSalida">0</strong></span>
+                <a href="{% url 'distribucion_panel' %}" style="color:#1d4ed8;font-weight:700;">Ver flota</a>
             </div>
         </div>
     </div>
@@ -462,9 +462,9 @@
             document.getElementById('distIdeal').textContent = d.distancia_ideal_m
                 ? `${fmtDistStaff(d.distancia_ideal_m)} (±${fmtDistStaff(d.margen_m)})`
                 : '—';
-            document.getElementById('distSalida').textContent = b.horario_asignado && b.horario_asignado.proxima_salida
-                ? `${b.horario_asignado.proxima_salida} (${b.horario_asignado.bloque})`
-                : '—';
+            document.getElementById('distSalida').textContent = b.vueltas_hoy
+                ? `${b.vueltas_hoy.total} vuelta(s) hoy`
+                : '0 vueltas hoy';
 
             if (b.estado === 'mantener') {
                 bar.style.background = '#dcfce7'; bar.style.borderColor = '#86efac';

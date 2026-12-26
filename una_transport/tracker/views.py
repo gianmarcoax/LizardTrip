@@ -20,7 +20,13 @@ from .utils.analisis_tiempos import (
     obtener_disponibilidad_servicio,
     registrar_paso_paradero_si_aplica,
 )
-from .utils.distribucion import BLOQUES_SERVICIO, calcular_distribucion_flota, obtener_estado_bloques
+from .utils.distribucion import (
+    BLOQUES_SERVICIO,
+    _obtener_geometria_cacheada,
+    calcular_distribucion_flota,
+    contar_vueltas_por_bus,
+    obtener_estado_bloques,
+)
 from geopy.distance import geodesic
 
 def paradero_info(request, paradero_id):
@@ -980,6 +986,17 @@ def api_analisis_tiempos(request):
         })
 
     data['bloques_resumen'] = bloques_resumen
+    ruta_ref = (
+        Ruta.objects.filter(id=ruta_id, activa=True).first()
+        if ruta_id
+        else Ruta.objects.filter(activa=True).order_by('id').first()
+    )
+    data['plan_ruta'] = _obtener_geometria_cacheada(ruta_ref)['plan_ruta'] if ruta_ref else None
+    data['vueltas_resumen'] = contar_vueltas_por_bus(
+        fecha_inicio=fecha_inicio,
+        fecha_fin=fecha_fin,
+        ruta_id=ruta_id,
+    )
     data['estado_flota'] = {
         'total_ubicaciones_gps': total_gps,
         'total_ubicaciones_app': total_app,

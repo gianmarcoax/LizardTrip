@@ -358,6 +358,53 @@
 
   <div class="equal-col">
     <div class="card" style="margin-bottom:0;">
+      <h2>Vueltas completadas por unidad</h2>
+      <p class="card-sub">Retornos registrados a la Universidad por turno oficial en el periodo filtrado.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Unidad</th>
+              <th>Mañana</th>
+              <th>Mediodía</th>
+              <th>Noche</th>
+              <th>Total</th>
+              <th>Prom. / día</th>
+            </tr>
+          </thead>
+          <tbody id="vueltasBody">
+            <tr><td colspan="6" class="empty-msg">Cargando vueltas...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+      <h2>Capacidad y programación (3, 4 o 5 buses)</h2>
+      <p class="card-sub" id="planRutaSub">Distancia total de ruta y tiempo estimado por vuelta considerando semáforos.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Flota</th>
+              <th>Salida cada</th>
+              <th>Separación</th>
+              <th>Mañana</th>
+              <th>Mediodía</th>
+              <th>Noche</th>
+              <th>Día / bus</th>
+            </tr>
+          </thead>
+          <tbody id="escenariosBody">
+            <tr><td colspan="7" class="empty-msg">Cargando cálculo...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="equal-col">
+    <div class="card" style="margin-bottom:0;">
       <h2>Actividad por unidad</h2>
       <p class="card-sub">Pasos registrados en paraderos, velocidad promedio y último reporte del periodo.</p>
       <div class="table-wrap">
@@ -580,6 +627,47 @@ async function loadAnalisis() {
         <td>${p.tramo_prom_min !== null ? p.tramo_prom_min + " min" : "—"}</td>
       </tr>
     `).join("");
+  }
+
+  // Vueltas completadas por bus y por turno
+  const vueltas = data.vueltas_resumen || [];
+  const vBody = document.getElementById("vueltasBody");
+  if (vueltas.length === 0) {
+    vBody.innerHTML = `<tr><td colspan="6" class="empty-msg">Sin vueltas registradas en este rango.</td></tr>`;
+  } else {
+    vBody.innerHTML = vueltas.map(v => `
+      <tr>
+        <td><strong>${v.nombre}</strong></td>
+        <td>${v.manana}</td>
+        <td>${v.mediodia}</td>
+        <td>${v.noche}</td>
+        <td><strong>${v.total}</strong></td>
+        <td>${v.prom_dia}</td>
+      </tr>
+    `).join("");
+  }
+
+  // Tabla de escenarios 3 / 4 / 5 buses
+  const pr = data.plan_ruta;
+  if (pr) {
+    document.getElementById("planRutaSub").textContent =
+      `Ruta total: ${pr.distancia_total_km} km (${pr.tiempo_vuelta_min} min/vuelta, vel. efectiva ${pr.velocidad_efectiva_kmh} km/h). Inicio y fin en Universidad.`;
+    document.getElementById("escenariosBody").innerHTML = (pr.escenarios_flota || []).map(e => {
+      const m = e.turnos.find(t => t.clave === "manana")?.vueltas_por_bus_prog ?? 0;
+      const md = e.turnos.find(t => t.clave === "mediodia")?.vueltas_por_bus_prog ?? 0;
+      const n = e.turnos.find(t => t.clave === "noche")?.vueltas_por_bus_prog ?? 0;
+      return `
+        <tr>
+          <td><strong>${e.buses} buses</strong></td>
+          <td>${e.intervalo_salida_min} min</td>
+          <td>${(e.separacion_ideal_m / 1000).toFixed(2)} km</td>
+          <td>${m} / bus</td>
+          <td>${md} / bus</td>
+          <td>${n} / bus</td>
+          <td><strong>${e.vueltas_dia_por_bus}</strong></td>
+        </tr>
+      `;
+    }).join("");
   }
 }
 

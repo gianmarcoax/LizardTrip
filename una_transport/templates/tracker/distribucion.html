@@ -13,7 +13,7 @@
       --text: #f1f5f9;
       --muted: #94a3b8;
       --ok: #22c55e;
-      --warn: #f59e0b;
+      --warn: #facc15;
       --danger: #ef4444;
       --blue: #3b82f6;
       --radius: 12px;
@@ -29,7 +29,7 @@
     header {
       background: var(--surface);
       border-bottom: 1px solid var(--border);
-      padding: 14px 22px;
+      padding: 13px 22px;
       display: flex;
       flex-wrap: wrap;
       gap: 12px;
@@ -42,7 +42,7 @@
     .brand h1 { margin: 0; font-size: 18px; font-weight: 700; }
     .brand small { color: var(--muted); font-size: 12px; }
     .nav-btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    a.btn, select {
+    a.btn, select, button.tab-btn {
       background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
@@ -51,15 +51,25 @@
       font-size: 13px;
       font-weight: 600;
       text-decoration: none;
+      cursor: pointer;
     }
-    a.btn:hover { background: #334661; }
-    select { cursor: pointer; }
-    .container { max-width: 1320px; margin: 0 auto; padding: 18px 22px 44px; }
+    a.btn:hover, button.tab-btn:hover { background: #334661; }
+    button.tab-btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+    .container { max-width: 1420px; margin: 0 auto; padding: 16px 22px 44px; }
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(360px, 0.9fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 1024px) { .main-grid { grid-template-columns: 1fr; } }
+
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 16px;
+      padding: 15px;
       margin-bottom: 16px;
     }
     .card h2 {
@@ -72,169 +82,161 @@
       gap: 10px;
       flex-wrap: wrap;
     }
+    .card-sub { margin: -4px 0 10px; font-size: 12px; color: var(--muted); }
 
-    .selector-bar {
+    canvas#routeMap {
+      width: 100%;
+      height: 460px;
+      display: block;
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .legend {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      margin-bottom: 14px;
+      gap: 14px;
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-top: 10px;
     }
-    .selector-bar label { font-size: 12.5px; color: var(--muted); font-weight: 600; display: block; margin-bottom: 4px; }
-    .selector-bar select { min-width: 260px; background: var(--surface); }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .dot-swatch { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+    .line-swatch { width: 16px; height: 3px; border-radius: 2px; display: inline-block; }
 
-    .bloques-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
-    }
-    @media (max-width: 780px) { .bloques-grid { grid-template-columns: 1fr; } }
-    .bloque {
+    .selector-box {
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 12px 14px;
+      padding: 12px;
+      margin-bottom: 12px;
     }
-    .bloque.activo {
-      border-color: var(--ok);
-      box-shadow: 0 0 0 1px rgba(34,197,94,0.35);
+    .selector-box label {
+      display: block;
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.35px;
+      margin-bottom: 6px;
     }
-    .bloque .title { font-size: 12.5px; color: var(--muted); }
-    .bloque .hours { font-size: 20px; font-weight: 800; margin: 3px 0; }
-    .bloque .meta { font-size: 12px; color: #cbd5e1; }
+    .selector-box select { width: 100%; background: var(--surface); }
+
+    .status-panel {
+      background: var(--bg);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 13px;
+      margin-bottom: 12px;
+    }
+    .status-panel.mantener { border-color: var(--ok); }
+    .status-panel.reducir { border-color: var(--danger); }
+    .status-panel.acelerar { border-color: var(--warn); }
+
     .pill {
       display: inline-block;
-      padding: 2px 9px;
+      padding: 3px 9px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 700;
-      letter-spacing: 0.2px;
     }
-    .pill.activo, .pill.mantener { background: rgba(34,197,94,.2); color: #86efac; }
-    .pill.reducir { background: rgba(239,68,68,.22); color: #fca5a5; }
-    .pill.acelerar { background: rgba(245,158,11,.22); color: #fcd34d; }
+    .pill.mantener, .pill.activo { background: rgba(34,197,94,.2); color: #86efac; }
+    .pill.reducir { background: rgba(239,68,68,.24); color: #fca5a5; }
+    .pill.acelerar { background: rgba(250,204,21,.22); color: #fde047; }
     .pill.solitario, .pill.sin_senal { background: #334155; color: #cbd5e1; }
 
-    .kpis {
+    .instruction {
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 11px;
+      border-radius: 8px;
+      margin: 10px 0;
+      background: rgba(59,130,246,0.14);
+      border: 1px solid rgba(59,130,246,0.35);
+      color: #dbeafe;
+    }
+    .status-panel.mantener .instruction { background: rgba(34,197,94,0.14); border-color: rgba(34,197,94,0.45); color: #bbf7d0; }
+    .status-panel.reducir .instruction { background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.45); color: #fecaca; }
+    .status-panel.acelerar .instruction { background: rgba(250,204,21,0.14); border-color: rgba(250,204,21,0.45); color: #fef08a; }
+
+    .mini-kpis {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .mkpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .mkpi span { display: block; font-size: 11px; color: var(--muted); }
+    .mkpi strong { font-size: 15px; color: var(--text); }
+
+    .laps-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .lap-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+    }
+    .lap-box span { display: block; font-size: 10.5px; color: var(--muted); text-transform: uppercase; }
+    .lap-box strong { font-size: 19px; font-weight: 800; }
+
+    .fleet-stats {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-      margin-bottom: 14px;
+      gap: 10px;
+      margin-bottom: 12px;
     }
-    @media (max-width: 820px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
-    .kpi {
+    @media (max-width: 780px) { .fleet-stats { grid-template-columns: repeat(2, 1fr); } }
+    .fstat {
       background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 11px 13px;
+      border-radius: 9px;
+      padding: 10px 12px;
     }
-    .kpi .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.35px; font-weight: 600; }
-    .kpi .val { font-size: 21px; font-weight: 800; margin-top: 3px; }
-    .kpi .sub { font-size: 11.5px; color: #cbd5e1; margin-top: 2px; }
+    .fstat span { display: block; font-size: 11px; color: var(--muted); }
+    .fstat strong { font-size: 18px; }
 
-    .driver-focus {
-      background: var(--bg);
-      border: 2px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      background: rgba(15, 23, 42, 0.45);
     }
-    .driver-focus.mantener { border-color: var(--ok); }
-    .driver-focus.reducir { border-color: var(--danger); }
-    .driver-focus.acelerar { border-color: var(--warn); }
-    .instruction-box {
-      padding: 12px 14px;
-      border-radius: 10px;
-      font-size: 14px;
+    .table-wrap { overflow-x: auto; }
+    .slow-tag {
+      font-size: 10.5px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.2);
+      color: #fcd34d;
+      font-weight: 700;
+    }
+    details summary {
+      cursor: pointer;
+      font-size: 13px;
       font-weight: 600;
-      margin: 12px 0;
-      background: rgba(59,130,246,0.14);
-      border: 1px solid rgba(59,130,246,0.4);
+      color: #cbd5e1;
+      margin-top: 10px;
     }
-    .driver-focus.mantener .instruction-box { background: rgba(34,197,94,0.14); border-color: rgba(34,197,94,0.45); color: #bbf7d0; }
-    .driver-focus.reducir .instruction-box { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.45); color: #fecaca; }
-    .driver-focus.acelerar .instruction-box { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.45); color: #fde68a; }
-
-    .loop-bar {
-      position: relative;
-      height: 46px;
-      background: #0b1220;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      margin: 14px 0 6px;
-    }
-    .bus-dot {
-      position: absolute;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      padding: 4px 9px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 800;
-      white-space: nowrap;
-      border: 2px solid rgba(255,255,255,0.55);
-      cursor: pointer;
-    }
-    .bus-dot.selected {
-      border-color: #fff;
-      box-shadow: 0 0 0 3px #3b82f6;
-      z-index: 5;
-      transform: translate(-50%, -50%) scale(1.08);
-    }
-    .bus-dot.mantener { background: #16a34a; color: #fff; }
-    .bus-dot.reducir { background: #dc2626; color: #fff; }
-    .bus-dot.acelerar { background: #d97706; color: #fff; }
-    .bus-dot.solitario { background: #3b82f6; color: #fff; }
-
-    .cards-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(285px, 1fr));
-      gap: 12px;
-    }
-    .bus-card {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-left: 4px solid #475569;
-      border-radius: 10px;
-      padding: 12px 13px;
-      cursor: pointer;
-    }
-    .bus-card.selected {
-      border-color: var(--blue);
-      box-shadow: 0 0 0 1px rgba(59,130,246,0.45);
-    }
-    .bus-card.mantener { border-left-color: var(--ok); }
-    .bus-card.reducir { border-left-color: var(--danger); }
-    .bus-card.acelerar { border-left-color: var(--warn); }
-    .bus-card-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .bus-line { font-size: 12.5px; color: #cbd5e1; margin: 3px 0; }
-    .slots { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
-    .slot {
-      font-size: 11px;
-      padding: 2px 7px;
-      border-radius: 6px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-    }
-    .slot.next { background: rgba(59,130,246,0.25); border-color: var(--blue); color: #bfdbfe; font-weight: 700; }
-    .empty { text-align: center; color: var(--muted); padding: 20px; font-size: 13px; }
+    .empty { color: var(--muted); font-size: 13px; padding: 12px 0; text-align: center; }
   </style>
 </head>
 <body>
 <header>
   <div class="brand">
     <h1>Panel de Conductores</h1>
-    <small>Distribución en vivo, distancia al bus de adelante y horario de salida</small>
+    <small>Mapa en vivo de separación entre unidades, contador de vueltas y salida desde Universidad</small>
   </div>
   <div class="nav-btns">
     <a href="{% url 'analisis_dashboard' %}" class="btn">Estadísticas de Flota</a>
@@ -244,85 +246,138 @@
 </header>
 
 <div class="container">
-  <div class="card">
-    <div class="selector-bar">
-      <div>
-        <label for="busSelector">Unidad asignada al conductor</label>
+  <!-- MAPA + PANEL DEL CONDUCTOR -->
+  <div class="main-grid">
+    <div class="card" style="margin-bottom:0;">
+      <h2>
+        <span>Mapa de ruta y distancia entre buses</span>
+        <span id="liveClock" style="font-size:12px;color:var(--muted);font-weight:500;">Sincronizando...</span>
+      </h2>
+      <p class="card-sub">Inicio y fin de cada turno: <strong>Universidad</strong>. Haz clic en cualquier bus del mapa para seleccionarlo.</p>
+      <canvas id="routeMap" width="760" height="460"></canvas>
+      <div class="legend">
+        <span class="legend-item"><i class="dot-swatch" style="background:#ef4444;"></i>Muy cerca del próximo bus</span>
+        <span class="legend-item"><i class="dot-swatch" style="background:#22c55e;"></i>Separación óptima</span>
+        <span class="legend-item"><i class="dot-swatch" style="background:#facc15;"></i>Muy lejos del próximo bus</span>
+        <span class="legend-item"><i class="line-swatch" style="background:#60a5fa;"></i>Ida</span>
+        <span class="legend-item"><i class="line-swatch" style="background:#94a3b8;"></i>Vuelta</span>
+        <span class="legend-item"><i class="dot-swatch" style="background:#38bdf8;border:2px solid #fff;"></i>Universidad (Inicio/Fin)</span>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+      <div class="selector-box">
+        <label for="busSelector">Bus seleccionado</label>
         <select id="busSelector">
-          <option value="">Seleccionar bus...</option>
+          <option value="">Seleccionar unidad...</option>
           {% for b in buses %}
             <option value="{{ b.id }}">{{ b.nombre }} · {{ b.conductor.username }}</option>
           {% endfor %}
         </select>
       </div>
-      <div style="text-align:right;">
-        <div style="font-size:12px;color:var(--muted);">Estado de actualización</div>
-        <div id="liveSync" style="font-size:13px;font-weight:700;color:#cbd5e1;">Sincronizando...</div>
-      </div>
-    </div>
 
-    <div id="driverFocus" class="driver-focus">
-      <div class="empty">Selecciona tu unidad arriba para visualizar tu separación ideal, bus de adelante, velocidad y próximo horario de salida.</div>
-    </div>
+      <div id="driverPanel" class="status-panel">
+        <div class="empty">Selecciona un bus para ver su estado, distancia al siguiente bus y vueltas del día.</div>
+      </div>
 
-    <div style="margin-top:16px;">
-      <div style="font-size:12px;color:var(--muted);">Posición relativa de la flota en el ciclo de ruta (0 % inicio a 100 % vuelta completa)</div>
-      <div id="loopBar" class="loop-bar"></div>
-    </div>
-  </div>
+      <div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:13px;">Contador de vueltas de hoy</strong>
+          <span style="font-size:11px;color:var(--muted);">Terminal: Universidad</span>
+        </div>
+        <div class="laps-grid">
+          <div class="lap-box"><span>Mañana</span><strong id="lapManana">0</strong></div>
+          <div class="lap-box"><span>Mediodía</span><strong id="lapMediodia">0</strong></div>
+          <div class="lap-box"><span>Noche</span><strong id="lapNoche">0</strong></div>
+          <div class="lap-box" style="border-color:var(--blue);"><span>Total</span><strong id="lapTotal">0</strong></div>
+        </div>
+      </div>
 
-  <div class="card">
-    <h2>
-      <span>Parámetros de separación en ruta</span>
-      <span id="cicloLabel" style="font-size:12px;color:var(--muted);font-weight:500;">—</span>
-    </h2>
-    <div class="kpis" style="margin-bottom:0;">
-      <div class="kpi">
-        <div class="lbl">Buses activos</div>
-        <div class="val" id="kpiActivos">0</div>
-        <div class="sub">Transmitiendo en los últimos 5 min</div>
-      </div>
-      <div class="kpi">
-        <div class="lbl">Separación ideal</div>
-        <div class="val" id="kpiIdeal">—</div>
-        <div class="sub" id="kpiMargen">Margen de tolerancia ±20 %</div>
-      </div>
-      <div class="kpi">
-        <div class="lbl">Rango aceptable</div>
-        <div class="val" id="kpiRango" style="font-size:17px;margin-top:7px;">—</div>
-        <div class="sub">Frente al bus de adelante</div>
-      </div>
-      <div class="kpi">
-        <div class="lbl">Intervalo ideal</div>
-        <div class="val" id="kpiMinIdeal">—</div>
-        <div class="sub">Minutos entre unidades</div>
+      <div style="margin-top:12px;">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;display:flex;justify-content:space-between;">
+          <span>Unidades activas en ruta</span>
+          <strong id="activeSummary" style="color:var(--text);">0</strong>
+        </div>
+        <div id="quickBusList" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
       </div>
     </div>
   </div>
 
+  <!-- PROGRAMACIÓN POR CANTIDAD DE BUSES (3, 4 o 5) -->
   <div class="card">
     <h2>
-      <span>Flota activa en tiempo real</span>
-      <span id="summaryPills" style="font-size:12px;color:var(--muted);">—</span>
+      <span>Plan de salidas y vueltas según flota disponible</span>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button type="button" class="tab-btn" data-n="3">3 buses</button>
+        <button type="button" class="tab-btn" data-n="4">4 buses</button>
+        <button type="button" class="tab-btn active" data-n="5">5 buses</button>
+      </div>
     </h2>
-    <div id="allBusesGrid" class="cards-grid">
-      <div class="empty">No hay unidades transmitiendo en los últimos 5 minutos.</div>
-    </div>
-  </div>
+    <p class="card-sub">Calculado con la distancia real/vial de la ruta y velocidad reducida en zonas de centro y semáforos. Todos los buses inician y terminan en la Universidad.</p>
 
-  <div class="card">
-    <h2>
-      <span>Horarios oficiales de salida (UNA Puno)</span>
-      <span id="serverClock" style="font-size:12.5px;color:var(--muted);">—</span>
-    </h2>
-    <div id="bloquesGrid" class="bloques-grid"></div>
+    <div class="fleet-stats">
+      <div class="fstat"><span>Distancia total (1 vuelta)</span><strong id="planDist">—</strong></div>
+      <div class="fstat"><span>Tiempo estimado por vuelta</span><strong id="planLapMin">—</strong></div>
+      <div class="fstat"><span>Frecuencia de salida</span><strong id="planIntervalo">—</strong></div>
+      <div class="fstat"><span>Separación ideal en ruta</span><strong id="planSep">—</strong></div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Turno oficial</th>
+            <th>Horario</th>
+            <th>Duración</th>
+            <th>Vueltas estimadas / bus</th>
+            <th>Vueltas programadas / bus</th>
+            <th>Total vueltas flota</th>
+          </tr>
+        </thead>
+        <tbody id="planTurnosBody">
+          <tr><td colspan="6" class="empty">Cargando cálculo de ruta...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <details>
+      <summary>Ver tramos de la ruta y zonas lentas (centro / semáforos)</summary>
+      <div class="table-wrap" style="margin-top:8px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Desde</th>
+              <th>Hasta</th>
+              <th>Sentido</th>
+              <th>Distancia</th>
+              <th>Velocidad</th>
+              <th>Demora parada/semáforo</th>
+              <th>Tiempo tramo</th>
+            </tr>
+          </thead>
+          <tbody id="tramosBody"></tbody>
+        </table>
+      </div>
+    </details>
   </div>
 </div>
 
 <script>
 const sel = document.getElementById("busSelector");
+const canvas = document.getElementById("routeMap");
+const ctx = canvas.getContext("2d");
 
-// Recordar selección por conductor o por parámetro ?bus_id=
+let lastData = null;
+let selectedFleetN = 5;
+let clickableDots = [];
+
+const STATE_COLOR = {
+  reducir: "#ef4444",
+  mantener: "#22c55e",
+  acelerar: "#facc15",
+  solitario: "#3b82f6",
+};
+
 const urlParams = new URLSearchParams(window.location.search);
 const initialBus = urlParams.get("bus_id") || localStorage.getItem("lt_selected_bus_id") || "";
 if (initialBus && [...sel.options].some(o => o.value === initialBus)) {
@@ -334,137 +389,276 @@ function fmtDist(m) {
   return m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`;
 }
 
-function renderBloques(h) {
-  document.getElementById("serverClock").textContent =
-    h.en_servicio
-      ? `Hora actual: ${h.hora_actual} · Ventana activa`
-      : `Hora actual: ${h.hora_actual} · Próxima ventana: ${h.proximo_bloque ? h.proximo_bloque.short + " (" + h.proximo_bloque.inicio + ")" : "—"}`;
+function drawMap(d) {
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  clickableDots = [];
 
-  document.getElementById("bloquesGrid").innerHTML = (h.bloques || []).map(b => {
-    const active = h.bloque_actual && h.bloque_actual.clave === b.clave;
-    return `
-      <div class="bloque ${active ? "activo" : ""}">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span class="title">${b.nombre}</span>
-          ${active ? '<span class="pill activo">ACTIVO</span>' : '<span class="pill solitario">Programado</span>'}
-        </div>
-        <div class="hours">${b.inicio} – ${b.fin}</div>
-        <div class="meta">Flota meta: <strong>${b.buses_objetivo} buses</strong> · cada <strong>${b.intervalo_objetivo_min} min</strong></div>
-      </div>
-    `;
-  }).join("");
-}
+  const polyIda = d.poly_ida || [];
+  const polyVuelta = d.poly_vuelta || [];
+  const paraderos = d.paraderos || [];
+  const buses = d.buses || [];
 
-function renderDriverFocus(d) {
-  const box = document.getElementById("driverFocus");
-  const b = d.bus_seleccionado;
-  if (!b) {
-    box.className = "driver-focus";
-    box.innerHTML = `<div class="empty">Selecciona tu unidad arriba para visualizar tu separación ideal, bus de adelante, velocidad y próximo horario de salida.</div>`;
+  let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+  const include = (lat, lng) => {
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+    if (lng < minLng) minLng = lng;
+    if (lng > maxLng) maxLng = lng;
+  };
+  polyIda.forEach(p => include(p[0], p[1]));
+  polyVuelta.forEach(p => include(p[0], p[1]));
+  paraderos.forEach(p => include(p.lat, p.lng));
+  buses.forEach(b => include(b.lat, b.lng));
+
+  if (!isFinite(minLat)) {
+    ctx.fillStyle = "#64748b";
+    ctx.font = "14px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Sin coordenadas de ruta disponibles", w / 2, h / 2);
     return;
   }
 
-  box.className = `driver-focus ${b.estado}`;
-  const h = b.horario_asignado;
-  const slotsHtml = h && h.salidas_asignadas
-    ? h.salidas_asignadas.map(s => `<span class="slot ${s === h.proxima_salida ? "next" : ""}">${s}</span>`).join("")
-    : "";
+  const pad = 34;
+  const latSpan = Math.max(0.002, maxLat - minLat);
+  const lngSpan = Math.max(0.002, maxLng - minLng);
+  const cosLat = Math.cos(((minLat + maxLat) / 2) * Math.PI / 180);
+  const scale = Math.min((w - pad * 2) / (lngSpan * cosLat), (h - pad * 2) / latSpan);
+  const cx = (minLng + maxLng) / 2;
+  const cy = (minLat + maxLat) / 2;
+  const toXY = (lat, lng) => [
+    w / 2 + (lng - cx) * cosLat * scale,
+    h / 2 - (lat - cy) * scale,
+  ];
 
+  // Rejilla sutil
+  ctx.strokeStyle = "rgba(51,65,85,0.28)";
+  ctx.lineWidth = 1;
+  for (let i = 1; i < 6; i++) {
+    ctx.beginPath(); ctx.moveTo((w / 6) * i, 0); ctx.lineTo((w / 6) * i, h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, (h / 6) * i); ctx.lineTo(w, (h / 6) * i); ctx.stroke();
+  }
+
+  const drawPoly = (pts, color, dashed) => {
+    if (pts.length < 2) return;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.globalAlpha = 0.85;
+    if (dashed) ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    pts.forEach((p, idx) => {
+      const [x, y] = toXY(p[0], p[1]);
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  drawPoly(polyIda, "#60a5fa", false);
+  drawPoly(polyVuelta, "#94a3b8", true);
+
+  // Paraderos
+  paraderos.forEach(p => {
+    const [x, y] = toXY(p.lat, p.lng);
+    const isTerminal = (p.nombre || "").toLowerCase().includes("universidad");
+    ctx.beginPath();
+    ctx.fillStyle = isTerminal ? "#38bdf8" : (p.zona_lenta ? "#f59e0b" : "#cbd5e1");
+    ctx.arc(x, y, isTerminal ? 6 : 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    if (isTerminal) {
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#fff";
+      ctx.stroke();
+      ctx.font = "bold 10.5px system-ui, sans-serif";
+      ctx.fillStyle = "#e0f2fe";
+      ctx.textAlign = "left";
+      if ((p.nombre || "").toLowerCase().includes("salida")) {
+        ctx.fillText("Universidad (Inicio/Fin)", x + 9, y - 6);
+      }
+    }
+  });
+
+  // Buses activos coloreados según estado (rojo muy cerca, verde óptimo, amarillo muy lejos)
+  const selectedId = sel.value ? parseInt(sel.value, 10) : null;
+  buses.forEach(b => {
+    const [x, y] = toXY(b.lat, b.lng);
+    const color = STATE_COLOR[b.estado] || "#3b82f6";
+    const isSel = b.bus_id === selectedId;
+    const radius = isSel ? 11 : 8.5;
+
+    if (isSel) {
+      ctx.beginPath();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 3;
+      ctx.arc(x, y, radius + 4, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.beginPath();
+    ctx.fillStyle = color;
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#0f172a";
+    ctx.stroke();
+
+    const tag = b.nombre;
+    ctx.font = "bold 11px system-ui, sans-serif";
+    const tw = ctx.measureText(tag).width;
+    ctx.fillStyle = "rgba(15,23,42,0.88)";
+    ctx.fillRect(x + radius + 5, y - 9, tw + 8, 18);
+    ctx.fillStyle = "#f8fafc";
+    ctx.textAlign = "left";
+    ctx.fillText(tag, x + radius + 9, y + 4);
+
+    clickableDots.push({ bus_id: b.bus_id, x, y, r: radius + 8 });
+  });
+
+  if (buses.length === 0) {
+    ctx.fillStyle = "rgba(15,23,42,0.75)";
+    ctx.fillRect(w / 2 - 150, h - 42, 300, 28);
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "12px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Sin buses transmitiendo en los últimos 5 minutos", w / 2, h - 24);
+  }
+}
+
+canvas.addEventListener("click", evt => {
+  const rect = canvas.getBoundingClientRect();
+  const sx = canvas.width / rect.width;
+  const sy = canvas.height / rect.height;
+  const mx = (evt.clientX - rect.left) * sx;
+  const my = (evt.clientY - rect.top) * sy;
+  const hit = clickableDots.find(pt => Math.hypot(pt.x - mx, pt.y - my) <= pt.r);
+  if (hit) {
+    setSelectedBus(String(hit.bus_id));
+  }
+});
+
+function setSelectedBus(id) {
+  sel.value = id;
+  if (id) {
+    localStorage.setItem("lt_selected_bus_id", id);
+    const u = new URL(window.location.href);
+    u.searchParams.set("bus_id", id);
+    window.history.replaceState({}, "", u);
+  } else {
+    localStorage.removeItem("lt_selected_bus_id");
+    const u = new URL(window.location.href);
+    u.searchParams.delete("bus_id");
+    window.history.replaceState({}, "", u);
+  }
+  refresh();
+}
+
+function renderDriverPanel(d) {
+  const box = document.getElementById("driverPanel");
+  const b = d.bus_seleccionado;
+  if (!b) {
+    box.className = "status-panel";
+    box.innerHTML = `<div class="empty">Selecciona un bus para ver su distancia frente al bus de adelante y sus vueltas de hoy.</div>`;
+    document.getElementById("lapManana").textContent = "0";
+    document.getElementById("lapMediodia").textContent = "0";
+    document.getElementById("lapNoche").textContent = "0";
+    document.getElementById("lapTotal").textContent = "0";
+    return;
+  }
+
+  box.className = `status-panel ${b.estado}`;
   const velText = b.velocidad_kmh !== null && b.velocidad_kmh !== undefined ? `${b.velocidad_kmh} km/h` : "Sin dato";
-  const lastSeen = b.hace_s !== undefined ? `Hace ${b.hace_s} s` : "Sin señal reciente";
-  const proximoParadero = b.proximo_paradero || "Sin determinar";
+  const lastSeen = b.hace_s !== undefined ? `Hace ${b.hace_s} s` : "Sin señal";
 
   box.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
       <div>
-        <strong style="font-size:18px;">${b.nombre}</strong>
-        <span style="color:var(--muted);font-size:12.5px;margin-left:8px;">Conductor: ${b.conductor} · ${lastSeen}</span>
+        <strong style="font-size:17px;">${b.nombre}</strong>
+        <div style="font-size:12px;color:var(--muted);">Conductor: ${b.conductor} · ${lastSeen}</div>
       </div>
       <span class="pill ${b.estado}">${b.estado_label}</span>
     </div>
-
-    <div class="instruction-box">${b.instruccion}</div>
-
-    <div class="kpis" style="margin-bottom:10px;">
-      <div class="kpi">
-        <div class="lbl">Bus de adelante</div>
-        <div class="val" style="font-size:17px;margin-top:5px;">${b.bus_adelante || "Ninguno"}</div>
-        <div class="sub">${b.bus_atras ? "Atrás: " + b.bus_atras + " (" + fmtDist(b.distancia_atras_m) + ")" : "Sin bus detrás"}</div>
-      </div>
-      <div class="kpi">
-        <div class="lbl">Distancia actual</div>
-        <div class="val">${fmtDist(b.distancia_adelante_m)}</div>
-        <div class="sub">${b.tiempo_adelante_min !== null && b.tiempo_adelante_min !== undefined ? b.tiempo_adelante_min + " min de ventaja" : "Esperando señal"}</div>
-      </div>
-      <div class="kpi">
-        <div class="lbl">Velocidad / Paradero</div>
-        <div class="val" style="font-size:17px;margin-top:5px;">${velText}</div>
-        <div class="sub">Próx.: ${proximoParadero}</div>
-      </div>
-      <div class="kpi">
-        <div class="lbl">Próxima salida (${h ? h.bloque : "—"})</div>
-        <div class="val">${h && h.proxima_salida ? h.proxima_salida : "—"}</div>
-        <div class="sub">${h ? "Turno " + h.ventana : ""}</div>
-      </div>
-    </div>
-
-    <div style="font-size:12px;color:var(--muted);">
-      Salidas programadas para esta unidad en el turno:
-      <div class="slots">${slotsHtml || '<span class="slot">Sin ventana asignada</span>'}</div>
+    <div class="instruction">${b.instruccion}</div>
+    <div class="mini-kpis">
+      <div class="mkpi"><span>Bus de adelante</span><strong>${b.bus_adelante || "Ninguno"}</strong></div>
+      <div class="mkpi"><span>Distancia actual</span><strong>${fmtDist(b.distancia_adelante_m)}</strong></div>
+      <div class="mkpi"><span>Ideal (± margen)</span><strong>${d.distancia_ideal_m ? fmtDist(d.distancia_ideal_m) + " (±" + fmtDist(d.margen_m) + ")" : "—"}</strong></div>
+      <div class="mkpi"><span>Velocidad actual</span><strong>${velText}</strong></div>
+      <div class="mkpi"><span>Bus de atrás</span><strong>${b.bus_atras ? b.bus_atras + " (" + fmtDist(b.distancia_atras_m) + ")" : "Ninguno"}</strong></div>
+      <div class="mkpi"><span>Próx. paradero</span><strong style="font-size:12.5px;">${b.proximo_paradero || "—"}</strong></div>
     </div>
   `;
+
+  const v = b.vueltas_hoy || { manana: 0, mediodia: 0, noche: 0, total: 0 };
+  document.getElementById("lapManana").textContent = String(v.manana || 0);
+  document.getElementById("lapMediodia").textContent = String(v.mediodia || 0);
+  document.getElementById("lapNoche").textContent = String(v.noche || 0);
+  document.getElementById("lapTotal").textContent = String(v.total || 0);
+
+  // Lista rápida de buses activos
+  const listEl = document.getElementById("quickBusList");
+  const buses = d.buses || [];
+  document.getElementById("activeSummary").textContent = `${buses.length} activa(s)`;
+  listEl.innerHTML = buses.map(x => {
+    const active = x.bus_id === b.bus_id;
+    return `<button type="button" class="tab-btn ${active ? "active" : ""}" style="padding:4px 9px;font-size:12px;border-left:4px solid ${STATE_COLOR[x.estado] || "#3b82f6"};" onclick="setSelectedBus('${x.bus_id}')">${x.nombre}</button>`;
+  }).join("");
 }
 
-function renderAllBuses(d) {
-  const loop = document.getElementById("loopBar");
-  const grid = document.getElementById("allBusesGrid");
-  const r = d.resumen_distribucion || { optimos: 0, reducir: 0, acelerar: 0 };
-  const selectedId = sel.value ? parseInt(sel.value, 10) : null;
+function renderPlan(plan) {
+  if (!plan) return;
+  document.getElementById("planDist").textContent = `${plan.distancia_total_km} km`;
+  document.getElementById("planLapMin").textContent = `${plan.tiempo_vuelta_min} min`;
 
-  document.getElementById("summaryPills").innerHTML =
-    `<span class="pill mantener">Óptimos: ${r.optimos}</span> ` +
-    `<span class="pill reducir">Reducir: ${r.reducir}</span> ` +
-    `<span class="pill acelerar">Acelerar: ${r.acelerar}</span>`;
-
-  if (!d.buses || d.buses.length === 0) {
-    loop.innerHTML = `<div style="text-align:center;line-height:44px;color:var(--muted);font-size:12px;">Sin unidades transmitiendo en los últimos 5 minutos</div>`;
-    grid.innerHTML = `<div class="empty">Cuando las unidades envíen su ubicación GPS aparecerán aquí ordenadas en ruta.</div>`;
-    return;
+  const esc = (plan.escenarios_flota || []).find(e => e.buses === selectedFleetN) || plan.escenarios_flota[0];
+  if (esc) {
+    document.getElementById("planIntervalo").textContent = `Cada ${esc.intervalo_salida_min} min`;
+    document.getElementById("planSep").textContent = fmtDist(esc.separacion_ideal_m);
+    const rows = esc.turnos.map(t => `
+      <tr>
+        <td><strong>${t.nombre}</strong></td>
+        <td>${t.ventana}</td>
+        <td>${t.duracion_min} min</td>
+        <td>${t.vueltas_por_bus_est}</td>
+        <td><strong>${t.vueltas_por_bus_prog}</strong></td>
+        <td>${t.vueltas_flota}</td>
+      </tr>
+    `).join("");
+    const totalRow = `
+      <tr style="background:rgba(59,130,246,0.12);font-weight:700;">
+        <td colspan="4">Total diario estimado (${esc.buses} buses)</td>
+        <td>${esc.vueltas_dia_por_bus} / bus</td>
+        <td>${esc.vueltas_dia_flota} vueltas</td>
+      </tr>
+    `;
+    document.getElementById("planTurnosBody").innerHTML = rows + totalRow;
   }
 
-  loop.innerHTML = d.buses.map(b => {
-    const shortName = b.nombre.split(" ")[0];
-    const isSel = b.bus_id === selectedId ? "selected" : "";
-    return `<div class="bus-dot ${b.estado} ${isSel}" style="left:${Math.max(4, Math.min(96, b.progreso_pct))}%;" title="${b.nombre} (${b.progreso_pct}%)" onclick="selectBus(${b.bus_id})">${shortName}</div>`;
-  }).join("");
-
-  grid.innerHTML = d.buses.map(b => {
-    const h = b.horario_asignado;
-    const isSel = b.bus_id === selectedId ? "selected" : "";
-    return `
-      <div class="bus-card ${b.estado} ${isSel}" onclick="selectBus(${b.bus_id})">
-        <div class="bus-card-top">
-          <strong>${b.nombre}</strong>
-          <span class="pill ${b.estado}">${b.estado_label}</span>
-        </div>
-        <div class="bus-line">Adelante: <strong>${b.bus_adelante || "Ninguno"}</strong> (${fmtDist(b.distancia_adelante_m)})</div>
-        <div class="bus-line">Ideal: <strong>${fmtDist(d.distancia_ideal_m)}</strong> (±${fmtDist(d.margen_m)})</div>
-        <div class="bus-line">Próx. paradero: <strong>${b.proximo_paradero || "—"}</strong></div>
-        <div class="bus-line">Próx. salida: <strong>${h ? h.proxima_salida : "—"}</strong> · Vel.: <strong>${b.velocidad_kmh !== null ? b.velocidad_kmh + " km/h" : "—"}</strong></div>
-        <div style="font-size:11.5px;color:#cbd5e1;margin-top:6px;">${b.instruccion}</div>
-      </div>
-    `;
-  }).join("");
+  const tBody = document.getElementById("tramosBody");
+  tBody.innerHTML = (plan.tramos || []).map(t => `
+    <tr>
+      <td>${t.desde}</td>
+      <td>${t.hasta}</td>
+      <td>${t.orientacion === "ida" ? "Ida" : "Vuelta"}</td>
+      <td>${fmtDist(t.distancia_m)}</td>
+      <td>${t.velocidad_kmh} km/h ${t.zona_lenta ? '<span class="slow-tag">Centro / Semáforo</span>' : ""}</td>
+      <td>${t.demora_extra_s} s</td>
+      <td><strong>${t.tiempo_min} min</strong></td>
+    </tr>
+  `).join("");
 }
 
-window.selectBus = function(id) {
-  sel.value = String(id);
-  localStorage.setItem("lt_selected_bus_id", sel.value);
-  const url = new URL(window.location.href);
-  url.searchParams.set("bus_id", sel.value);
-  window.history.replaceState({}, "", url);
-  refresh();
-};
+document.querySelectorAll("[data-n]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    selectedFleetN = parseInt(btn.dataset.n, 10);
+    document.querySelectorAll("[data-n]").forEach(b => b.classList.toggle("active", b === btn));
+    if (lastData && lastData.plan_ruta) renderPlan(lastData.plan_ruta);
+  });
+});
+
+sel.addEventListener("change", () => setSelectedBus(sel.value));
 
 async function refresh() {
   const qs = sel.value ? `?bus_id=${sel.value}` : "";
@@ -472,41 +666,24 @@ async function refresh() {
     const resp = await fetch(`/api/bus-distribucion/${qs}`);
     if (!resp.ok) return;
     const d = await resp.json();
+    lastData = d;
+    document.getElementById("liveClock").textContent = `Actualizado ${d.horario.hora_actual}`;
+    drawMap(d);
+    renderDriverPanel(d);
+    renderPlan(d.plan_ruta);
 
-    document.getElementById("liveSync").textContent = `Actualizado ${d.horario.hora_actual}`;
-    document.getElementById("cicloLabel").textContent = `Longitud de ruta: ${fmtDist(d.longitud_ciclo_m)}`;
-
-    renderBloques(d.horario);
-    document.getElementById("kpiActivos").textContent = String(d.total_buses_activos);
-    document.getElementById("kpiIdeal").textContent = fmtDist(d.distancia_ideal_m);
-    document.getElementById("kpiMargen").textContent = d.margen_m ? `Margen ±${fmtDist(d.margen_m)}` : "Margen ±20 %";
-    document.getElementById("kpiRango").textContent =
-      d.rango_min_m !== null && d.rango_max_m !== null
-        ? `${fmtDist(d.rango_min_m)} – ${fmtDist(d.rango_max_m)}`
-        : "—";
-    document.getElementById("kpiMinIdeal").textContent = d.tiempo_ideal_min !== null ? `${d.tiempo_ideal_min} min` : "—";
-
-    renderDriverFocus(d);
-    renderAllBuses(d);
+    // Si no había bus seleccionado y existen activos, actualizar solo el resumen
+    if (!sel.value) {
+      const buses = d.buses || [];
+      document.getElementById("activeSummary").textContent = `${buses.length} activa(s)`;
+      document.getElementById("quickBusList").innerHTML = buses.map(x =>
+        `<button type="button" class="tab-btn" style="padding:4px 9px;font-size:12px;border-left:4px solid ${STATE_COLOR[x.estado] || "#3b82f6"};" onclick="setSelectedBus('${x.bus_id}')">${x.nombre}</button>`
+      ).join("");
+    }
   } catch (e) {
-    document.getElementById("liveSync").textContent = "Sin conexión al servidor";
+    document.getElementById("liveClock").textContent = "Sin conexión al servidor";
   }
 }
-
-sel.addEventListener("change", () => {
-  if (sel.value) {
-    localStorage.setItem("lt_selected_bus_id", sel.value);
-    const url = new URL(window.location.href);
-    url.searchParams.set("bus_id", sel.value);
-    window.history.replaceState({}, "", url);
-  } else {
-    localStorage.removeItem("lt_selected_bus_id");
-    const url = new URL(window.location.href);
-    url.searchParams.delete("bus_id");
-    window.history.replaceState({}, "", url);
-  }
-  refresh();
-});
 
 refresh();
 setInterval(refresh, 3000);
