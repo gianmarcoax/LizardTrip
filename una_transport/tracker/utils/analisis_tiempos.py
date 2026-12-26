@@ -416,6 +416,250 @@ def calcular_analisis_horarios(
     }
 
 
+def _nombre_turno_por_hora(t_val: time) -> str:
+    if time(5, 30) <= t_val <= time(9, 30):
+        return 'Mañana'
+    if time(11, 0) <= t_val <= time(15, 0):
+        return 'Mediodía'
+    return 'Noche'
+
+
+def calcular_cumplimiento_itinerario(
+    fecha_inicio=None,
+    fecha_fin=None,
+    ruta_id=None,
+    tolerancia_min=3.0,
+    buses_minimos=4,
+    tiempo_vuelta_min=37.3,
+):
+    """
+    Contrasta cada hora programada en `Horario` con las salidas reales registradas
+    en `PasoParadero` (terminal Universidad, orientación ida) para medir:
+      - puntualidad (%) dentro de ±tolerancia_min
+      - retraso promedio (min)
+      - cumplimiento de cada salida programada y último control registrado
+      - plan de salida escalonado inicial para >= buses_minimos unidades
+    """
+    from tracker.models import Horario, PasoParadero
+    from tracker.utils.distribucion import BLOQUES_SERVICIO
+
+    horarios_qs = Horario.objects.filter(activo=True)
+    if ruta_id:
+        horarios_qs = horarios_qs.filter(ruta_id=ruta_id)
+    horarios = list(horarios_qs.order_by('hora_salida'))
+
+    pasos_qs = PasoParadero.objects.select_related('bus', 'paradero').order_by('timestamp')
+    if ruta_id:
+        pasos_qs = pasos_qs.filter(ruta_id=ruta_id)
+    if fecha_inicio:
+        tz = timezone.get_current_timezone()
+        pasos_qs = pasos_qs.filter(timestamp__gte=timezone.make_aware(datetime.combine(fecha_inicio, time.min), tz))
+    if fecha_fin:
+        tz = timezone.get_current_timezone()
+        pasos_qs = pasos_qs.filter(timestamp__lte=timezone.make_aware(datetime.combine(fecha_fin, time.max), tz))
+
+    # Tomar salidas desde terminal Universidad (ida). Si no hay, aceptar cualquier paradero con "salida".
+    salidas_por_dia = defaultdict(list)
+    for ev in pasos_qs:
+        pname = (ev.paradero.nombre or '').lower()
+        es_salida = (
+            'salida bus universidad' in pname
+            or (ev.orientacion == 'ida' and 'universidad' in pname)
+        )
+        if not es_salida:
+            continue
+        local_dt = timezone.localtime(ev.timestamp)
+        salidas_por_dia[local_dt.date()].append({
+            'id': ev.id,
+            'dt': local_dt,
+            'bus': ev.bus.nombre,
+        })
+
+    dias_ordenados = sorted(salidas_por_dia.keys())
+    total_dias = len(dias_ordenados)
+    tz = timezone.get_current_timezone()
+
+    # Estadísticas acumuladas por cada Horario programado
+    slot_stats = {}
+    prev_slot_por_turno = {}
+    for h in horarios:
+        turno = _nombre_turno_por_hora(h.hora_salida)
+        prev_h = prev_slot_por_turno.get(turno)
+        if prev_h is not None:
+            dt_cur = datetime.combine(timezone.localdate(), h.hora_salida)
+            dt_prev = datetime.combine(timezone.localdate(), prev_h)
+            espera_prog_min = round((dt_cur - dt_prev).total_seconds() / 60.0, 1)
+        else:
+            espera_prog_min = 0.0
+        prev_slot_por_turno[turno] = h.hora_salida
+
+        slot_stats[h.id] = {
+            'horario_id': h.id,
+            'hora_programada': h.hora_salida.strftime('%H:%M'),
+            'turno': turno,
+            'espera_prog_min': espera_prog_min,
+            'dias_eval': 0,
+            'puntuales': 0,
+            'retrasadas': 0,
+            'adelantadas': 0,
+            'sin_registro': 0,
+            'diffs_min': [],
+            'ultimo_control': None,
+        }
+
+    total_programadas = 0
+    total_puntuales = 0
+    total_retrasadas = 0
+    total_adelantadas = 0
+    total_sin_registro = 0
+    todas_diffs_min = []
+
+    # Ventana de emparejamiento: -6 min antes a +12 min después de la hora programada
+    ventana_antes_min = 6.0
+    ventana_despues_min = 12.0
+
+    for dia in dias_ordenados:
+        eventos_dia = salidas_por_dia[dia]
+        usados = set()
+
+        for h in horarios:
+            dt_prog = timezone.make_aware(datetime.combine(dia, h.hora_salida), tz)
+            st = slot_stats[h.id]
+            st['dias_eval'] += 1
+            total_programadas += 1
+
+            mejor_ev = None
+            mejor_abs_min = float('inf')
+            mejor_diff_min = None
+
+            for ev in eventos_dia:
+                if ev['id'] in usados:
+                    continue
+                diff_min = (ev['dt'] - dt_prog).total_seconds() / 60.0
+                if -ventana_antes_min <= diff_min <= ventana_despues_min:
+                    if abs(diff_min) < mejor_abs_min:
+                        mejor_abs_min = abs(diff_min)
+                        mejor_diff_min = diff_min
+                        mejor_ev = ev
+
+            if mejor_ev is None:
+                st['sin_registro'] += 1
+                total_sin_registro += 1
+                estado_dia = 'sin_registro'
+                control = {
+                    'fecha': dia.strftime('%d/%m/%Y'),
+                    'hora_real': None,
+                    'bus': None,
+                    'diferencia_min': None,
+                    'estado': estado_dia,
+                }
+            else:
+                usados.add(mejor_ev['id'])
+                diff_r = round(mejor_diff_min, 1)
+                st['diffs_min'].append(diff_r)
+                todas_diffs_min.append(diff_r)
+                if abs(diff_r) <= tolerancia_min:
+                    st['puntuales'] += 1
+                    total_puntuales += 1
+                    estado_dia = 'puntual'
+                elif diff_r < -tolerancia_min:
+                    st['adelantadas'] += 1
+                    total_adelantadas += 1
+                    estado_dia = 'adelantado'
+                else:
+                    st['retrasadas'] += 1
+                    total_retrasadas += 1
+                    estado_dia = 'retrasado'
+
+                control = {
+                    'fecha': dia.strftime('%d/%m/%Y'),
+                    'hora_real': mejor_ev['dt'].strftime('%H:%M'),
+                    'bus': mejor_ev['bus'],
+                    'diferencia_min': diff_r,
+                    'estado': estado_dia,
+                }
+
+            st['ultimo_control'] = control
+
+    tabla = []
+    for h in horarios:
+        st = slot_stats[h.id]
+        ev_n = st['dias_eval']
+        pct_punt = round((st['puntuales'] / ev_n) * 100.0, 1) if ev_n > 0 else None
+        pct_cob = round(((ev_n - st['sin_registro']) / ev_n) * 100.0, 1) if ev_n > 0 else None
+        dif_prom = round(sum(st['diffs_min']) / len(st['diffs_min']), 1) if st['diffs_min'] else None
+        if ev_n == 0:
+            estado_slot = 'sin_datos'
+        elif pct_punt >= 85.0:
+            estado_slot = 'cumple'
+        elif pct_punt >= 60.0:
+            estado_slot = 'regular'
+        else:
+            estado_slot = 'incumple'
+
+        tabla.append({
+            'horario_id': st['horario_id'],
+            'hora_programada': st['hora_programada'],
+            'turno': st['turno'],
+            'espera_prog_min': st['espera_prog_min'],
+            'dias_eval': ev_n,
+            'puntuales': st['puntuales'],
+            'retrasadas': st['retrasadas'],
+            'adelantadas': st['adelantadas'],
+            'sin_registro': st['sin_registro'],
+            'pct_puntualidad': pct_punt,
+            'pct_cobertura': pct_cob,
+            'desvio_prom_min': dif_prom,
+            'estado': estado_slot,
+            'ultimo_control': st['ultimo_control'],
+        })
+
+    # Plan de arranque escalonado para >= buses_minimos unidades (tiempo de espera entre salidas iniciales)
+    espera_escalonada_min = round(float(tiempo_vuelta_min) / max(1, buses_minimos), 1)
+    salidas_iniciales = []
+    for b in BLOQUES_SERVICIO:
+        dt_ini = datetime.combine(timezone.localdate(), b['inicio'])
+        orden = []
+        for idx in range(buses_minimos):
+            dt_s = dt_ini + timedelta(minutes=idx * espera_escalonada_min)
+            orden.append({
+                'bus_orden': f'Bus {idx + 1}',
+                'hora_salida': dt_s.strftime('%H:%M'),
+                'espera_acum_min': round(idx * espera_escalonada_min, 1),
+            })
+        salidas_iniciales.append({
+            'turno': b['short'],
+            'ventana': f"{b['inicio_str']} – {b['fin_str']}",
+            'espera_entre_buses_min': espera_escalonada_min,
+            'salidas': orden,
+        })
+
+    puntualidad_global = round((total_puntuales / total_programadas) * 100.0, 1) if total_programadas > 0 else None
+    cobertura_global = round(((total_programadas - total_sin_registro) / total_programadas) * 100.0, 1) if total_programadas > 0 else None
+    desvio_global = round(sum(todas_diffs_min) / len(todas_diffs_min), 1) if todas_diffs_min else None
+
+    return {
+        'resumen': {
+            'dias_evaluados': total_dias,
+            'tolerancia_min': tolerancia_min,
+            'buses_minimos': buses_minimos,
+            'espera_escalonada_min': espera_escalonada_min,
+            'total_horarios': len(horarios),
+            'total_programadas': total_programadas,
+            'total_puntuales': total_puntuales,
+            'total_retrasadas': total_retrasadas,
+            'total_adelantadas': total_adelantadas,
+            'total_sin_registro': total_sin_registro,
+            'puntualidad_pct': puntualidad_global,
+            'cobertura_pct': cobertura_global,
+            'desvio_prom_min': desvio_global,
+            'ultimo_dia_evaluado': dias_ordenados[-1].strftime('%d/%m/%Y') if dias_ordenados else None,
+        },
+        'tabla': tabla,
+        'salidas_iniciales': salidas_iniciales,
+    }
+
+
 def obtener_disponibilidad_servicio():
     """
     Calcula el estado en vivo de disponibilidad del servicio para el mapa público (O2).

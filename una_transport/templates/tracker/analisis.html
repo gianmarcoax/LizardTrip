@@ -189,10 +189,10 @@
       font-weight: 700;
       white-space: nowrap;
     }
-    .badge.deficit { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
-    .badge.optimo { background: rgba(34, 197, 94, 0.22); color: #86efac; }
-    .badge.exceso { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
-    .badge.sin_datos { background: #334155; color: #94a3b8; }
+    .badge.deficit, .badge.incumple, .badge.retrasado { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+    .badge.optimo, .badge.cumple, .badge.puntual { background: rgba(34, 197, 94, 0.22); color: #86efac; }
+    .badge.exceso, .badge.regular, .badge.adelantado { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
+    .badge.sin_datos, .badge.sin_registro { background: #334155; color: #94a3b8; }
 
     .status-tag {
       font-size: 11.5px;
@@ -295,9 +295,9 @@
       <div class="kpi-sub" id="kpiCriticaSub">Mayor tiempo de espera registrado</div>
     </div>
     <div class="kpi amber">
-      <div class="kpi-lbl">Regularidad del servicio</div>
+      <div class="kpi-lbl">Puntualidad de salidas</div>
       <div class="kpi-val" id="kpiCumpl">—</div>
-      <div class="kpi-sub" id="kpiCumplSub">Horas dentro del intervalo meta</div>
+      <div class="kpi-sub" id="kpiCumplSub">Salidas dentro de ±3 min</div>
     </div>
   </div>
 
@@ -351,6 +351,39 @@
         </thead>
         <tbody id="franjasBody">
           <tr><td colspan="8" class="empty-msg">Cargando datos...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>
+      <span>Control de cumplimiento de horarios (salidas desde Universidad)</span>
+      <a id="exportItinCsvLink" href="/api/analisis-tiempos/?format=csv_itinerario" class="btn btn-green" style="padding:5px 10px;font-size:12px;">CSV Horarios</a>
+    </h2>
+    <p class="card-sub" id="itinSub">Comparación de cada salida programada frente a la hora real registrada en terminal (tolerancia ±3 min).</p>
+
+    <div id="arranqueGrid" class="bloques-grid" style="margin-bottom:14px;"></div>
+
+    <div class="table-wrap" style="max-height:420px;overflow-y:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Hora prog.</th>
+            <th>Turno</th>
+            <th>Espera prog.</th>
+            <th>Puntuales</th>
+            <th>Retras.</th>
+            <th>Adelant.</th>
+            <th>Sin reg.</th>
+            <th>% Puntual</th>
+            <th>Desvío prom.</th>
+            <th>Último control</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody id="itinerarioBody">
+          <tr><td colspan="11" class="empty-msg">Cargando control de horarios...</td></tr>
         </tbody>
       </table>
     </div>
@@ -525,11 +558,14 @@ function renderCharts(conDatos) {
 async function loadAnalisis() {
   const qs = buildQuery();
   document.getElementById("exportCsvLink").href = `/api/analisis-tiempos/?${qs}${qs ? "&" : ""}format=csv`;
+  document.getElementById("exportItinCsvLink").href = `/api/analisis-tiempos/?${qs}${qs ? "&" : ""}format=csv_itinerario`;
   const resp = await fetch(`/api/analisis-tiempos/?${qs}`);
   if (!resp.ok) return;
   const data = await resp.json();
   const r = data.resumen;
   const ef = data.estado_flota || {};
+  const ci = data.cumplimiento_itinerario || null;
+  const cir = ci ? ci.resumen : null;
 
   document.getElementById("periodTag").textContent =
     `${r.dias_analizados} día(s) · ${r.total_eventos} registros`;
@@ -549,9 +585,15 @@ async function loadAnalisis() {
     document.getElementById("kpiCriticaSub").textContent = "Sin registros suficientes";
   }
 
-  document.getElementById("kpiCumpl").textContent = r.horas_con_datos ? `${r.pct_cumplimiento}%` : "—";
-  document.getElementById("kpiCumplSub").textContent =
-    `${r.horas_optimo} óptimas · ${r.horas_deficit} déficit · ${r.horas_exceso} exceso`;
+  if (cir && cir.puntualidad_pct !== null) {
+    document.getElementById("kpiCumpl").textContent = `${cir.puntualidad_pct}%`;
+    document.getElementById("kpiCumplSub").textContent =
+      `${cir.total_puntuales}/${cir.total_programadas} puntuales · desvío ${cir.desvio_prom_min ?? 0} min · reg. ${r.pct_cumplimiento}%`;
+  } else {
+    document.getElementById("kpiCumpl").textContent = r.horas_con_datos ? `${r.pct_cumplimiento}%` : "—";
+    document.getElementById("kpiCumplSub").textContent =
+      `${r.horas_optimo} óptimas · ${r.horas_deficit} déficit · ${r.horas_exceso} exceso`;
+  }
 
   document.getElementById("bloquesGrid").innerHTML = (data.bloques_resumen || []).map(b => `
     <div class="bloque-card ${b.estado}">
@@ -645,6 +687,70 @@ async function loadAnalisis() {
         <td>${v.prom_dia}</td>
       </tr>
     `).join("");
+  }
+
+  // Control de cumplimiento de horarios (salidas desde Universidad)
+  if (ci && cir) {
+    const cob = cir.cobertura_pct !== null ? `${cir.cobertura_pct}% cobertura` : "sin datos";
+    document.getElementById("itinSub").textContent =
+      `Mínimo ${cir.buses_minimos} buses en circulación (salida escalonada cada ${cir.espera_escalonada_min} min al iniciar cada turno) · Tolerancia ±${cir.tolerancia_min} min · ${cob}.`;
+
+    document.getElementById("arranqueGrid").innerHTML = (ci.salidas_iniciales || []).map(b => `
+      <div class="bloque-card" style="border-left-color:#3b82f6;">
+        <div class="bloque-top">
+          <strong>Inicio escalonado · ${b.turno}</strong>
+          <span class="badge sin_datos">${b.ventana}</span>
+        </div>
+        <div style="font-size:12px;color:#cbd5e1;margin-top:4px;">
+          ${b.salidas.map(s => `<span style="display:inline-block;margin:2px 6px 2px 0;padding:2px 7px;border-radius:6px;background:var(--surface);border:1px solid var(--border);">${s.bus_orden}: <strong>${s.hora_salida}</strong></span>`).join("")}
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin-top:6px;">Espera entre salidas iniciales: ${b.espera_entre_buses_min} min</div>
+      </div>
+    `).join("");
+
+    const ITIN_LABELS = {
+      cumple: "Cumple",
+      regular: "Regular",
+      incumple: "Incumple",
+      sin_datos: "Sin datos",
+      puntual: "Puntual",
+      retrasado: "Retrasado",
+      adelantado: "Adelantado",
+      sin_registro: "Sin reg.",
+    };
+    const iBody = document.getElementById("itinerarioBody");
+    if (!ci.tabla || ci.tabla.length === 0) {
+      iBody.innerHTML = `<tr><td colspan="11" class="empty-msg">No hay horarios programados registrados.</td></tr>`;
+    } else {
+      iBody.innerHTML = ci.tabla.map(row => {
+        const u = row.ultimo_control;
+        let ultHtml = "—";
+        if (u) {
+          if (u.hora_real) {
+            const sign = u.diferencia_min > 0 ? "+" : "";
+            ultHtml = `${u.fecha} · <strong>${u.hora_real}</strong> (${u.bus}, ${sign}${u.diferencia_min} min)`;
+          } else {
+            ultHtml = `${u.fecha} · <span class="badge sin_registro">Sin reg.</span>`;
+          }
+        }
+        const dev = row.desvio_prom_min !== null ? `${row.desvio_prom_min > 0 ? "+" : ""}${row.desvio_prom_min} min` : "—";
+        return `
+          <tr>
+            <td><strong>${row.hora_programada}</strong></td>
+            <td>${row.turno}</td>
+            <td>${row.espera_prog_min > 0 ? row.espera_prog_min + " min" : "Inicio"}</td>
+            <td>${row.puntuales}</td>
+            <td>${row.retrasadas}</td>
+            <td>${row.adelantadas}</td>
+            <td>${row.sin_registro}</td>
+            <td><strong>${row.pct_puntualidad !== null ? row.pct_puntualidad + "%" : "—"}</strong></td>
+            <td>${dev}</td>
+            <td style="font-size:12px;color:#cbd5e1;">${ultHtml}</td>
+            <td><span class="badge ${row.estado}">${ITIN_LABELS[row.estado] || row.estado}</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
   }
 
   // Tabla de escenarios 3 / 4 / 5 buses

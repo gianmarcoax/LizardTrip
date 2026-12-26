@@ -17,6 +17,7 @@ from django.conf import settings
 from .models import Ruta, Paradero, Bus, UbicacionBus, Horario, PasoParadero
 from .utils.analisis_tiempos import (
     calcular_analisis_horarios,
+    calcular_cumplimiento_itinerario,
     obtener_disponibilidad_servicio,
     registrar_paso_paradero_si_aplica,
 )
@@ -789,6 +790,32 @@ def gps_metrics(request):
     """
     qs = UbicacionBus.objects.select_related('bus').order_by('-timestamp')
 
+    if request.GET.get('format') == 'csv_itinerario':
+        response = HttpResponse(content_type='text/csv; charset=utf-8')
+        response['Content-Disposition'] = 'attachment; filename="lizardtrip_cumplimiento_itinerario.csv"'
+        writer = csv.writer(response)
+        writer.writerow([
+            'hora_programada', 'turno', 'espera_prog_min', 'dias_evaluados',
+            'puntuales', 'retrasadas', 'adelantadas', 'sin_registro',
+            'pct_puntualidad', 'pct_cobertura', 'desvio_prom_min', 'estado',
+        ])
+        for row in data['cumplimiento_itinerario']['tabla']:
+            writer.writerow([
+                row['hora_programada'],
+                row['turno'],
+                row['espera_prog_min'],
+                row['dias_eval'],
+                row['puntuales'],
+                row['retrasadas'],
+                row['adelantadas'],
+                row['sin_registro'],
+                row['pct_puntualidad'] if row['pct_puntualidad'] is not None else '',
+                row['pct_cobertura'] if row['pct_cobertura'] is not None else '',
+                row['desvio_prom_min'] if row['desvio_prom_min'] is not None else '',
+                row['estado'],
+            ])
+        return response
+
     if request.GET.get('format') == 'csv':
         response = HttpResponse(content_type='text/csv; charset=utf-8')
         response['Content-Disposition'] = 'attachment; filename="lizardtrip_ubicaciones.csv"'
@@ -992,6 +1019,15 @@ def api_analisis_tiempos(request):
         else Ruta.objects.filter(activa=True).order_by('id').first()
     )
     data['plan_ruta'] = _obtener_geometria_cacheada(ruta_ref)['plan_ruta'] if ruta_ref else None
+    tiempo_vuelta_ref = data['plan_ruta']['tiempo_vuelta_min'] if data['plan_ruta'] else 37.3
+    data['cumplimiento_itinerario'] = calcular_cumplimiento_itinerario(
+        fecha_inicio=fecha_inicio,
+        fecha_fin=fecha_fin,
+        ruta_id=ruta_id,
+        tolerancia_min=3.0,
+        buses_minimos=4,
+        tiempo_vuelta_min=tiempo_vuelta_ref,
+    )
     data['vueltas_resumen'] = contar_vueltas_por_bus(
         fecha_inicio=fecha_inicio,
         fecha_fin=fecha_fin,
@@ -1011,6 +1047,32 @@ def api_analisis_tiempos(request):
         'proximo_bloque': bloques_estado['proximo_bloque'],
         'hora_servidor': disponibilidad['hora_servidor'],
     }
+
+    if request.GET.get('format') == 'csv_itinerario':
+        response = HttpResponse(content_type='text/csv; charset=utf-8')
+        response['Content-Disposition'] = 'attachment; filename="lizardtrip_cumplimiento_itinerario.csv"'
+        writer = csv.writer(response)
+        writer.writerow([
+            'hora_programada', 'turno', 'espera_prog_min', 'dias_evaluados',
+            'puntuales', 'retrasadas', 'adelantadas', 'sin_registro',
+            'pct_puntualidad', 'pct_cobertura', 'desvio_prom_min', 'estado',
+        ])
+        for row in data['cumplimiento_itinerario']['tabla']:
+            writer.writerow([
+                row['hora_programada'],
+                row['turno'],
+                row['espera_prog_min'],
+                row['dias_eval'],
+                row['puntuales'],
+                row['retrasadas'],
+                row['adelantadas'],
+                row['sin_registro'],
+                row['pct_puntualidad'] if row['pct_puntualidad'] is not None else '',
+                row['pct_cobertura'] if row['pct_cobertura'] is not None else '',
+                row['desvio_prom_min'] if row['desvio_prom_min'] is not None else '',
+                row['estado'],
+            ])
+        return response
 
     if request.GET.get('format') == 'csv':
         response = HttpResponse(content_type='text/csv; charset=utf-8')
