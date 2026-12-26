@@ -381,6 +381,7 @@ def calcular_distribucion_flota(ruta_id=None, bus_id=None):
         if not bus_sel:
             b_off = next((b for b in todos_qs if b.id == int(bus_id)), None)
             if b_off:
+                idx_off = next((i for i, x in enumerate(todos_qs) if x.id == b_off.id), 0)
                 bus_sel = {
                     'bus_id': b_off.id,
                     'nombre': b_off.nombre,
@@ -388,12 +389,14 @@ def calcular_distribucion_flota(ruta_id=None, bus_id=None):
                     'estado': 'sin_senal',
                     'estado_label': 'Sin señal reciente',
                     'instruccion': 'Enciende el rastreador o inicia el seguimiento para calcular tu separación frente al bus de adelante.',
+                    'velocidad_kmh': None,
+                    'proximo_paradero': None,
                     'bus_adelante': None,
                     'distancia_adelante_m': None,
                     'tiempo_adelante_min': None,
                     'bus_atras': None,
                     'distancia_atras_m': None,
-                    'horario_asignado': _generar_horario_conductor(bloque_ref, 0, max(1, n_activos)),
+                    'horario_asignado': _generar_horario_conductor(bloque_ref, idx_off, max(1, len(todos_qs))),
                 }
 
     resumen_dist = {
