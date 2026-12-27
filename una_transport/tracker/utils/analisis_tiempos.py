@@ -165,7 +165,8 @@ def calcular_analisis_horarios(
     ruta_id=None,
     orientacion=None,
     hora_desde=6,
-    hora_hasta=20,
+    hora_hasta=21,
+    origen=None,
 ):
     """
     Calcula el análisis de tiempos por franja horaria y por paradero (Objetivo O3).
@@ -176,6 +177,8 @@ def calcular_analisis_horarios(
 
     if ruta_id:
         qs = qs.filter(ruta_id=ruta_id)
+    if origen:
+        qs = qs.filter(origen=origen)
     if orientacion in ('ida', 'vuelta'):
         qs = qs.filter(orientacion=orientacion)
     if fecha_inicio:
@@ -431,6 +434,7 @@ def calcular_cumplimiento_itinerario(
     tolerancia_min=3.0,
     buses_minimos=4,
     tiempo_vuelta_min=37.3,
+    origen=None,
 ):
     """
     Contrasta cada hora programada en `Horario` con las salidas reales registradas
@@ -451,6 +455,8 @@ def calcular_cumplimiento_itinerario(
     pasos_qs = PasoParadero.objects.select_related('bus', 'paradero').order_by('timestamp')
     if ruta_id:
         pasos_qs = pasos_qs.filter(ruta_id=ruta_id)
+    if origen:
+        pasos_qs = pasos_qs.filter(origen=origen)
     if fecha_inicio:
         tz = timezone.get_current_timezone()
         pasos_qs = pasos_qs.filter(timestamp__gte=timezone.make_aware(datetime.combine(fecha_inicio, time.min), tz))

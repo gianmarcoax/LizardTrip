@@ -369,33 +369,39 @@ def _obtener_geometria_cacheada(ruta):
 
 def _clasificar_bloque_por_hora(t_local: time):
     for b in BLOQUES_SERVICIO:
-        # Pequeña tolerancia de 15 min al inicio/fin para cierre de vuelta
-        if b['clave'] == 'manana' and time(6, 0) <= t_local < time(9, 0):
+        # Tolerancia amplia al final para capturar retornos de vueltas iniciadas al cierre del turno
+        if b['clave'] == 'manana' and time(6, 0) <= t_local < time(10, 0):
             return 'manana'
-        if b['clave'] == 'mediodia' and time(11, 15) <= t_local < time(14, 30):
+        if b['clave'] == 'mediodia' and time(11, 15) <= t_local < time(15, 30):
             return 'mediodia'
-        if b['clave'] == 'noche' and time(17, 30) <= t_local < time(21, 0):
+        if b['clave'] == 'noche' and time(17, 30) <= t_local < time(22, 0):
             return 'noche'
     return None
 
 
-def contar_vueltas_por_bus(fecha_inicio=None, fecha_fin=None, ruta_id=None):
+def contar_vueltas_por_bus(fecha_inicio=None, fecha_fin=None, ruta_id=None, origen=None):
     """
-    Cuenta vueltas completadas por cada bus usando PasoParadero: cada retorno a
-    un paradero terminal de la Universidad (salida/entrada) separado al menos
-    12 min del anterior contabiliza una vuelta.
+    Cuenta vueltas completadas por cada bus usando PasoParadero: cada retorno
+    a la terminal de ingreso de la Universidad (`Entrada Bus Universidad`)
+    separado al menos 12 min del anterior contabiliza 1 vuelta completa.
+    (Si una ruta no tiene paradero de entrada, usa paraderos `Universidad`.)
     """
     from tracker.models import PasoParadero
 
     qs = PasoParadero.objects.select_related('bus', 'paradero').order_by('bus_id', 'timestamp')
     if ruta_id:
         qs = qs.filter(ruta_id=ruta_id)
+    if origen:
+        qs = qs.filter(origen=origen)
     if fecha_inicio:
         tz = timezone.get_current_timezone()
         qs = qs.filter(timestamp__gte=timezone.make_aware(datetime.combine(fecha_inicio, time.min), tz))
     if fecha_fin:
         tz = timezone.get_current_timezone()
         qs = qs.filter(timestamp__lte=timezone.make_aware(datetime.combine(fecha_fin, time.max), tz))
+
+    eventos = list(qs)
+    tiene_entrada = any('entrada bus universidad' in (ev.paradero.nombre or '').lower() for ev in eventos)
 
     stats = defaultdict(lambda: {
         'bus_id': 0,
@@ -408,9 +414,12 @@ def contar_vueltas_por_bus(fecha_inicio=None, fecha_fin=None, ruta_id=None):
     })
     last_terminal_ts = {}
 
-    for ev in qs:
+    for ev in eventos:
         pname = (ev.paradero.nombre or '').lower()
-        es_terminal = ('entrada bus universidad' in pname) or ('salida bus universidad' in pname) or (pname.strip().startswith('universidad'))
+        if tiene_entrada:
+            es_terminal = 'entrada bus universidad' in pname
+        else:
+            es_terminal = ('entrada bus universidad' in pname) or ('salida bus universidad' in pname) or (pname.strip().startswith('universidad'))
         if not es_terminal:
             continue
 
